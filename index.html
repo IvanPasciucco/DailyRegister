@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#1a73e8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Comidas">
+  <link rel="manifest" href="./manifest.json">
+  <title>Mi Registro Diario</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1a73e8;
+      --accent: #0f9d58;
+      --text: #202124;
+      --muted: #5f6368;
+      --danger: #d93025;
+      --border: #e0e3e7;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 40px; }
+    .container { max-width: 500px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 4px 0 10px; text-align: center; }
+
+    /* Selector de usuario */
+    .user-switch {
+      display: flex;
+      background: #e8eaed;
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 14px;
+      gap: 4px;
+    }
+    .user-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 9px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .user-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    }
+
+    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .card h2 { font-size: 14px; margin: 0 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kcal-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .kcal-big { font-size: 24px; font-weight: 700; color: var(--primary); }
+    .bar-bg { background: #e8eaed; border-radius: 99px; height: 12px; overflow: hidden; margin-bottom: 12px; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width 0.3s ease; }
+    .bar-fill.over { background: var(--danger); }
+    .macros-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+    .macro-box { background: #f8f9fa; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); }
+    .macro-box .label { font-size: 11px; color: var(--muted); display: block; }
+    .macro-box .val { font-size: 13px; font-weight: 700; }
+
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    select, input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; background: #fff; }
+    .preview { background: #e8f5e9; color: #1b5e20; padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-top: 10px; display: none; }
+    button.btn-add { width: 100%; margin-top: 14px; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    button.btn-add:disabled { opacity: 0.6; }
+
+    /* Grupos por comida */
+    .meal-group { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .meal-group:last-child { margin-bottom: 0; }
+    .meal-header {
+      background: #f8f9fa;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .meal-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .meal-sub { font-size: 12px; font-weight: 600; color: var(--primary); }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #f1f3f4; }
+    .item:last-child { border-bottom: none; }
+    .item-info .title { font-weight: 600; font-size: 14px; }
+    .item-info .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .btn-del { background: #fce8e6; color: var(--danger); border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .loading { text-align: center; color: var(--muted); padding: 18px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Mi Registro Diario</h1>
+
+    <div class="user-switch">
+      <button class="user-btn" id="btnSole" onclick="cambiarUsuario('Sole')">Sole</button>
+      <button class="user-btn" id="btnIvan" onclick="cambiarUsuario('Ivan')">Ivan</button>
+    </div>
+
+    <div class="card">
+      <div class="kcal-header">
+        <div>
+          <span class="kcal-big" id="kcalCons">0</span>
+          <span style="color:var(--muted); font-size:14px;"> / <span id="kcalMeta">1850</span> kcal</span>
+        </div>
+        <span id="kcalRest" style="font-size:13px; font-weight:600; color:var(--accent);">Quedan 1850</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="kcalBar" style="width: 0%;"></div></div>
+
+      <div class="macros-grid">
+        <div class="macro-box"><span class="label">Proteínas</span><span class="val" id="mProt">0g</span></div>
+        <div class="macro-box"><span class="label">Carbos</span><span class="val" id="mCarb">0g</span></div>
+        <div class="macro-box"><span class="label">Grasas</span><span class="val" id="mGras">0g</span></div>
+        <div class="macro-box"><span class="label">Fibra</span><span class="val" id="mFib">0g</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Agregar alimento</h2>
+      <label for="comida">Comida</label>
+      <select id="comida">
+        <option value="Desayuno">Desayuno</option>
+        <option value="Almuerzo" selected>Almuerzo</option>
+        <option value="Merienda">Merienda</option>
+        <option value="Cena">Cena</option>
+        <option value="Colación">Colación</option>
+      </select>
+
+      <label for="buscador">Buscar y elegir alimento</label>
+      <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." oninput="filtrarAlimentos()">
+      <select id="alimento" style="margin-top:6px;" onchange="actualizarPreview()"></select>
+
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" id="modoGramos" class="user-btn active" style="border:1px solid var(--border);" onclick="cambiarModo('g')">Por gramos (g/ml)</button>
+        <button type="button" id="modoUnidades" class="user-btn" style="border:1px solid var(--border);" onclick="cambiarModo('u')">Por unidad</button>
+      </div>
+
+      <label for="cantidad" id="labelCantidad">Cantidad pesada (g o ml)</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" id="btnMenos" class="user-btn" style="display:none; width:48px; flex:none; border:1px solid var(--border); background:#fff;" onclick="ajustarUnidad(-0.5)">−</button>
+        <input type="number" id="cantidad" placeholder="Ej: 150" inputmode="decimal" oninput="actualizarPreview()">
+        <button type="button" id="btnMas" class="user-btn" style="display:none; width:48px; flex:none; border:1px solid var(--border); background:#fff;" onclick="ajustarUnidad(0.5)">+</button>
+      </div>
+
+      <div class="preview" id="previewBox"></div>
+
+      <button class="btn-add" id="btnAdd" onclick="guardar()">+ Agregar al registro</button>
+
+      <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+        <button type="button" onclick="toggleManual()" style="width:100%; background:#f8f9fa; color:var(--text); border:1px dashed var(--primary); border-radius:10px; padding:10px; font-size:14px; font-weight:600; cursor:pointer;">
+          + Cargar plato completo manualmente
+        </button>
+
+        <div id="panelManual" style="display:none; margin-top:12px; background:#f8f9fa; padding:12px; border-radius:10px; border:1px solid var(--border);">
+          <label style="margin-top:0;">Nombre del plato</label>
+          <input type="text" id="mNombre" placeholder="Ej: Ñoquis con estofado (1 plato)">
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label>Calorías (kcal)</label>
+              <input type="number" id="mKcal" placeholder="Ej: 620" inputmode="decimal">
+            </div>
+            <div>
+              <label>Proteínas (g)</label>
+              <input type="number" id="mProtIn" placeholder="Ej: 28" inputmode="decimal">
+            </div>
+            <div>
+              <label>Carbos (g)</label>
+              <input type="number" id="mCarbIn" placeholder="Ej: 75" inputmode="decimal">
+            </div>
+            <div>
+              <label>Grasas (g)</label>
+              <input type="number" id="mGrasIn" placeholder="Ej: 22" inputmode="decimal">
+            </div>
+          </div>
+
+          <label>Fibra (g) — opcional</label>
+          <input type="number" id="mFibIn" placeholder="Ej: 5" inputmode="decimal">
+
+          <button type="button" class="btn-add" id="btnManual" style="background:var(--accent);" onclick="guardarPlatoManual()">
+            Guardar plato y sumar a hoy
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cargado hoy</h2>
+      <div id="listaRegistros"><div class="loading">Cargando datos de la planilla...</div></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxg9SHAvk6byU1KO0tMehdIJtk7MnIfZgULCDFo5GyyKWORlx6cPV045pCvqMjeByoVig/exec';
+    const ORDEN_COMIDAS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena', 'Colación'];
+    let usuarioActual = localStorage.getItem('usuarioRegistro') || 'Sole';
+    let allAlimentos = [];
+    let modoCarga = 'g';
+
+    // Registrar Service Worker para que sea PWA instalable
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    async function apiGet(usuario) {
+      const res = await fetch(`${API_URL}?usuario=${encodeURIComponent(usuario)}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Error al leer datos');
+      return json.data;
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Error al guardar datos');
+      return json.data;
+    }
+
+    function actualizarBotonesUsuario() {
+      document.getElementById('btnSole').classList.toggle('active', usuarioActual === 'Sole');
+      document.getElementById('btnIvan').classList.toggle('active', usuarioActual === 'Ivan');
+    }
+
+    function cambiarUsuario(nuevoUsuario) {
+      if (usuarioActual === nuevoUsuario) return;
+      usuarioActual = nuevoUsuario;
+      localStorage.setItem('usuarioRegistro', usuarioActual);
+      actualizarBotonesUsuario();
+      cargarDatos();
+    }
+
+    async function cargarDatos() {
+      document.getElementById('listaRegistros').innerHTML = `<div class="loading">Cargando registro de ${usuarioActual}...</div>`;
+      try {
+        const data = await apiGet(usuarioActual);
+        renderData(data);
+      } catch (err) {
+        document.getElementById('listaRegistros').innerHTML = `<div class="loading" style="color:var(--danger);">Error: ${err.message}</div>`;
+      }
+    }
+
+    function renderData(data) {
+      allAlimentos = data.alimentos || [];
+      filtrarAlimentos();
+
+      const c = data.resumen.consumido;
+      const m = data.resumen.meta;
+      const rest = Math.round(m.kcal - c.kcal);
+      const pct = Math.min((c.kcal / (m.kcal || 1)) * 100, 100);
+
+      document.getElementById('kcalCons').innerText = Math.round(c.kcal);
+      document.getElementById('kcalMeta').innerText = Math.round(m.kcal);
+      document.getElementById('kcalRest').innerText = rest >= 0 ? `Quedan ${rest}` : `Excedido ${Math.abs(rest)}`;
+      document.getElementById('kcalRest').style.color = rest >= 0 ? 'var(--accent)' : 'var(--danger)';
+
+      const bar = document.getElementById('kcalBar');
+      bar.style.width = pct + '%';
+      bar.classList.toggle('over', c.kcal > m.kcal);
+
+      document.getElementById('mProt').innerText = Math.round(c.proteinas) + '/' + Math.round(m.proteinas) + 'g';
+      document.getElementById('mCarb').innerText = Math.round(c.carbos) + 'g';
+      document.getElementById('mGras').innerText = Math.round(c.grasas) + 'g';
+      document.getElementById('mFib').innerText = Math.round(c.fibra) + 'g';
+
+      const lista = document.getElementById('listaRegistros');
+      if (!data.registros.length) {
+        lista.innerHTML = '<div class="loading">Todavía no cargaste comidas hoy.</div>';
+        return;
+      }
+
+      const grupos = {};
+      data.registros.forEach(r => {
+        const key = r.comida || 'Otros';
+        if (!grupos[key]) grupos[key] = [];
+        grupos[key].push(r);
+      });
+
+      const comidasPresentes = Object.keys(grupos).sort((a, b) => {
+        const ia = ORDEN_COMIDAS.indexOf(a);
+        const ib = ORDEN_COMIDAS.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+      lista.innerHTML = comidasPresentes.map(comida => {
+        const items = grupos[comida];
+        const totalKcal = Math.round(items.reduce((s, x) => s + x.kcal, 0));
+        const totalProt = Math.round(items.reduce((s, x) => s + x.proteinas, 0));
+
+        const itemsHtml = items.map(r => `
+          <div class="item">
+            <div class="item-info">
+              <div class="title">${r.alimento} <span style="font-weight:400; color:var(--muted);">(${r.cantidad})</span></div>
+              <div class="sub"><b>${Math.round(r.kcal)} kcal</b> · P: ${Math.round(r.proteinas)}g | C: ${Math.round(r.carbos)}g | G: ${Math.round(r.grasas)}g</div>
+            </div>
+            <button class="btn-del" onclick="borrar(${r.rowIndex})">Borrar</button>
+          </div>
+        `).join('');
+
+        return `
+          <div class="meal-group">
+            <div class="meal-header">
+              <span class="meal-title">${comida}</span>
+              <span class="meal-sub">${totalKcal} kcal · P: ${totalProt}g</span>
+            </div>
+            ${itemsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filtrarAlimentos() {
+      const normalizar = (txt) => String(txt || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+      const q = normalizar(document.getElementById('buscador').value);
+      const sel = document.getElementById('alimento');
+      const prevVal = sel.value;
+
+      const filtrados = q === ''
+        ? allAlimentos
+        : allAlimentos.filter(a => normalizar(a.nombre).includes(q));
+
+      if (!filtrados.length) {
+        sel.innerHTML = '<option value="">Sin resultados para esa búsqueda</option>';
+        actualizarPreview();
+        return;
+      }
+
+      sel.innerHTML = filtrados
+        .map(a => `<option value="${a.nombre}">${a.nombre} (${a.estado})</option>`)
+        .join('');
+
+      if (filtrados.some(a => a.nombre === prevVal)) sel.value = prevVal;
+      actualizarPreview();
+    }
+
+    function cambiarModo(nuevoModo) {
+      modoCarga = nuevoModo;
+      document.getElementById('modoGramos').classList.toggle('active', modoCarga === 'g');
+      document.getElementById('modoUnidades').classList.toggle('active', modoCarga === 'u');
+
+      const esUnidad = modoCarga === 'u';
+      document.getElementById('labelCantidad').innerText = esUnidad
+        ? 'Cantidad de unidades / porciones (ej: 1, 1.5, 2)'
+        : 'Cantidad pesada (g o ml)';
+      document.getElementById('btnMenos').style.display = esUnidad ? 'block' : 'none';
+      document.getElementById('btnMas').style.display = esUnidad ? 'block' : 'none';
+      document.getElementById('cantidad').placeholder = esUnidad ? 'Ej: 1' : 'Ej: 150';
+      document.getElementById('cantidad').value = esUnidad ? '1' : '';
+      actualizarPreview();
+    }
+
+    function ajustarUnidad(delta) {
+      const inp = document.getElementById('cantidad');
+      const actual = Number(inp.value) || 0;
+      inp.value = Math.max(0.5, actual + delta);
+      actualizarPreview();
+    }
+
+    function obtenerGramosCalculados() {
+      const nom = document.getElementById('alimento').value;
+      const val = Number(document.getElementById('cantidad').value);
+      const a = allAlimentos.find(x => x.nombre === nom);
+      if (!a || !val || val <= 0) return { a, gramos: 0, unidades: 0 };
+      const gramos = modoCarga === 'u' ? Math.round(val * (a.porcionBase || 100)) : val;
+      return { a, gramos, unidades: val };
+    }
+
+    function actualizarPreview() {
+      const box = document.getElementById('previewBox');
+      const { a, gramos, unidades } = obtenerGramosCalculados();
+      if (!a || !gramos || gramos <= 0) {
+        box.style.display = 'none';
+        return;
+      }
+      const f = gramos / (a.porcionBase || 100);
+      const extraUnidad = modoCarga === 'u'
+        ? `<b>${unidades} unid.</b> (${a.medidaCasera || (a.porcionBase + 'g')}) ≈ `
+        : '';
+      box.style.display = 'block';
+      box.innerHTML = `${extraUnidad}<b>${gramos}g</b> · <b>${Math.round(a.kcal * f)} kcal</b> · P: ${Math.round(a.proteinas * f)}g | C: ${Math.round(a.carbos * f)}g | G: ${Math.round(a.grasas * f)}g`;
+    }
+
+    async function guardar() {
+      const comida = document.getElementById('comida').value;
+      const alimento = document.getElementById('alimento').value;
+      const { gramos } = obtenerGramosCalculados();
+      if (!alimento || !gramos || gramos <= 0) return alert('Ingresá un alimento y una cantidad mayor a 0.');
+
+      const btn = document.getElementById('btnAdd');
+      btn.disabled = true;
+      btn.innerText = 'Guardando...';
+
+      try {
+        const data = await apiPost({
+          action: 'addEntry',
+          usuario: usuarioActual,
+          comida,
+          alimento,
+          cantidad: gramos
+        });
+        document.getElementById('cantidad').value = modoCarga === 'u' ? '1' : '';
+        document.getElementById('buscador').value = '';
+        document.getElementById('previewBox').style.display = 'none';
+        renderData(data);
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '+ Agregar al registro';
+      }
+    }
+
+    function toggleManual() {
+      const panel = document.getElementById('panelManual');
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function guardarPlatoManual() {
+      const comida = document.getElementById('comida').value;
+      const nombrePlato = document.getElementById('mNombre').value.trim();
+      const kcal = Number(document.getElementById('mKcal').value) || 0;
+      const proteinas = Number(document.getElementById('mProtIn').value) || 0;
+      const carbos = Number(document.getElementById('mCarbIn').value) || 0;
+      const grasas = Number(document.getElementById('mGrasIn').value) || 0;
+      const fibra = Number(document.getElementById('mFibIn').value) || 0;
+
+      if (!nombrePlato || kcal <= 0) {
+        return alert('Ingresá al menos el nombre del plato y las calorías estimadas.');
+      }
+
+      const btn = document.getElementById('btnManual');
+      btn.disabled = true;
+      btn.innerText = 'Guardando plato...';
+
+      try {
+        const data = await apiPost({
+          action: 'addManualDish',
+          usuario: usuarioActual,
+          comida,
+          nombrePlato,
+          kcal,
+          proteinas,
+          carbos,
+          grasas,
+          fibra
+        });
+        document.getElementById('mNombre').value = '';
+        document.getElementById('mKcal').value = '';
+        document.getElementById('mProtIn').value = '';
+        document.getElementById('mCarbIn').value = '';
+        document.getElementById('mGrasIn').value = '';
+        document.getElementById('mFibIn').value = '';
+        document.getElementById('panelManual').style.display = 'none';
+        renderData(data);
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Guardar plato y sumar a hoy';
+      }
+    }
+
+    async function borrar(rowIndex) {
+      if (!confirm('¿Borrar este registro?')) return;
+      document.getElementById('listaRegistros').innerHTML = '<div class="loading">Actualizando...</div>';
+      try {
+        const data = await apiPost({
+          action: 'deleteEntry',
+          usuario: usuarioActual,
+          rowIndex
+        });
+        renderData(data);
+      } catch (err) {
+        alert('Error: ' + err.message);
+        cargarDatos();
+      }
+    }
+
+    window.onload = function() {
+      actualizarBotonesUsuario();
+      cargarDatos();
+    };
+  </script>
+</body>
+</html>
