@@ -89,6 +89,86 @@
     .item-info .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .btn-del { background: #fce8e6; color: var(--danger); border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .loading { text-align: center; color: var(--muted); padding: 18px; font-size: 14px; }
+
+     /* Tema Sole: Rosado pastel con detalles más femeninos */
+    body.theme-sole {
+      --bg: #fff5f8;
+      --card: #ffffff;
+      --primary: #d96b93;
+      --primary-soft: #fde8f0;
+      --accent: #7cb387;
+      --text: #3d2c35;
+      --muted: #8c6d7a;
+      --danger: #d94a62;
+      --border: #f5d6e2;
+      --radius: 18px;
+      --shadow: 0 4px 14px rgba(217, 107, 147, 0.12);
+    }
+
+    /* Tema Ivan: Celeste pastel limpio */
+    body.theme-ivan {
+      --bg: #f1f7fc;
+      --card: #ffffff;
+      --primary: #4a90d9;
+      --primary-soft: #e6f2fc;
+      --accent: #2e9e6d;
+      --text: #1e2d3b;
+      --muted: #5f7487;
+      --danger: #d93025;
+      --border: #d5e5f2;
+      --radius: 14px;
+      --shadow: 0 2px 8px rgba(74, 144, 217, 0.10);
+    }
+
+    body {
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .card {
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      transition: border-radius 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .user-switch {
+      background: var(--primary-soft);
+      border-radius: var(--radius);
+    }
+
+    .user-btn.active {
+      color: var(--primary);
+      border-radius: calc(var(--radius) - 5px);
+    }
+
+    .macro-box {
+      background: var(--primary-soft);
+      border-color: var(--border);
+      border-radius: calc(var(--radius) - 6px);
+    }
+
+    .preview {
+      background: var(--primary-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .meal-header {
+      background: var(--primary-soft);
+    }
+
+    body.theme-sole .meal-header {
+      border-bottom: 1px dashed var(--border);
+    }
+
+    body.theme-sole h1 {
+      letter-spacing: 0.3px;
+      color: var(--primary);
+    }
+
+    body.theme-ivan h1 {
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -226,6 +306,7 @@
     function actualizarBotonesUsuario() {
       document.getElementById('btnSole').classList.toggle('active', usuarioActual === 'Sole');
       document.getElementById('btnIvan').classList.toggle('active', usuarioActual === 'Ivan');
+      aplicarTema();
     }
 
     function cambiarUsuario(nuevoUsuario) {
@@ -234,6 +315,7 @@
       localStorage.setItem('usuarioRegistro', usuarioActual);
       actualizarBotonesUsuario();
       cargarDatos();
+      aplicarTema();
     }
 
     async function cargarDatos() {
@@ -391,6 +473,23 @@
       box.innerHTML = `${extraUnidad}<b>${gramos}g</b> · <b>${Math.round(a.kcal * f)} kcal</b> · P: ${Math.round(a.proteinas * f)}g | C: ${Math.round(a.carbos * f)}g | G: ${Math.round(a.grasas * f)}g`;
     }
 
+    function aplicarTema() {
+      const esSole = usuarioActual === 'Sole';
+      document.body.classList.toggle('theme-sole', esSole);
+      document.body.classList.toggle('theme-ivan', !esSole);
+
+      // Cambiar el título y los textos de los botones
+      document.querySelector('h1').innerText = esSole ? 'Registro de Sole ✨' : 'Registro de Iván';
+      document.getElementById('btnSole').innerText = esSole ? 'Sole 🌸' : 'Sole';
+      document.getElementById('btnIvan').innerText = !esSole ? 'Iván' : 'Iván';
+
+      // Actualizar la barra superior del navegador / PWA en el celular
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', esSole ? '#d96b93' : '#4a90d9');
+      }
+    }
+
     async function guardar() {
       const comida = document.getElementById('comida').value;
       const alimento = document.getElementById('alimento').value;
@@ -490,6 +589,7 @@
     window.onload = function() {
       actualizarBotonesUsuario();
       cargarDatos();
+      aplicarTema();
     };
   </script>
 </body>
