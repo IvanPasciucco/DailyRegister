@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a73e8">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -77,6 +77,17 @@
     .item-actions { display: flex; gap: 6px; flex: none; margin-left: 8px; }
     .btn-rep { background: var(--primary-soft, #f8f9fa); color: var(--primary); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; min-width: 40px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .btn-rep:disabled { opacity: 0.6; }
+    .fav-chip { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Estado de conexión, faltantes, pendientes y deshacer */
+    .estado-red { background: var(--primary-soft, #f8f9fa); color: var(--text); border: 1px dashed var(--primary); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; text-align: center; margin-bottom: 14px; }
+    .faltan { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
+    .faltan b { color: var(--text); }
+    .item.pendiente { opacity: 0.6; }
+    .tag-pend { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: calc(100% - 28px); max-width: 472px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--text); color: #fff; padding: 12px 14px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); font-size: 14px; z-index: 10; }
+    .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toast button { flex: none; min-height: 36px; background: var(--primary-soft, #fff); color: var(--primary); border: none; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
     .btn-secondary { width: 100%; margin-top: 12px; padding: 12px; background: var(--primary-soft, #f8f9fa); color: var(--primary); border: 1px solid var(--primary); border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
 
     label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
@@ -195,6 +206,8 @@
       <button class="user-btn" id="btnIvan" onclick="cambiarUsuario('Ivan')">Ivan</button>
     </div>
 
+    <div class="estado-red" id="estadoRed" style="display:none;"></div>
+
     <div class="card">
       <div class="kcal-header">
         <div>
@@ -211,6 +224,7 @@
         <div class="macro-box"><span class="label">Grasas</span><span class="val" id="mGras">0g</span><div class="macro-bar"><div class="macro-fill" id="bGras"></div></div></div>
         <div class="macro-box"><span class="label">Fibra</span><span class="val" id="mFib">0g</span><div class="macro-bar"><div class="macro-fill" id="bFib"></div></div></div>
       </div>
+      <div class="faltan" id="faltan"></div>
     </div>
 
     <div class="card">
@@ -227,8 +241,8 @@
       <div class="fav-row" id="favRow" style="display:none;"></div>
 
       <label for="buscador">Buscar y elegir alimento</label>
-      <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." oninput="filtrarAlimentos()">
-      <select id="alimento" style="margin-top:6px;" onchange="actualizarPreview()"></select>
+      <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." oninput="onBuscar()">
+      <select id="alimento" style="margin-top:6px;" onchange="onCambioAlimento()"></select>
 
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button type="button" id="modoGramos" class="user-btn active" style="border:1px solid var(--border);" onclick="cambiarModo('g')">Por gramos (g/ml)</button>
@@ -238,7 +252,7 @@
       <label for="cantidad" id="labelCantidad">Cantidad pesada (g o ml)</label>
       <div style="display:flex; gap:8px; align-items:center;">
         <button type="button" id="btnMenos" class="user-btn" style="display:none; width:48px; flex:none; border:1px solid var(--border); background:#fff;" onclick="ajustarUnidad(-0.5)">−</button>
-        <input type="number" id="cantidad" placeholder="Ej: 150" inputmode="decimal" oninput="actualizarPreview()">
+        <input type="number" id="cantidad" placeholder="Ej: 150" inputmode="decimal" oninput="onCantidadInput()">
         <button type="button" id="btnMas" class="user-btn" style="display:none; width:48px; flex:none; border:1px solid var(--border); background:#fff;" onclick="ajustarUnidad(0.5)">+</button>
       </div>
 
@@ -291,6 +305,11 @@
     </div>
   </div>
 
+  <div class="toast" id="toast" style="display:none;">
+    <span id="toastTxt"></span>
+    <button type="button" onclick="deshacerBorrado()">Deshacer</button>
+  </div>
+
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbxg9SHAvk6byU1KO0tMehdIJtk7MnIfZgULCDFo5GyyKWORlx6cPV045pCvqMjeByoVig/exec';
     const ORDEN_COMIDAS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena', 'Colación'];
@@ -298,14 +317,49 @@
     let allAlimentos = [];
     let modoCarga = 'g';
     let ultimoResumen = null;
-    let registrosHoy = [];
+    let ultimoData = null;          // últimos datos del usuario actual (servidor o caché)
+    let filasLista = [];            // filas mostradas en "Cargado hoy" (para +1 y Borrar)
+    let undoBorrado = null;         // borrado esperando la ventana de "Deshacer"
+    let procesandoCola = false;
+    let sinConexion = false;
+    let cantidadAuto = true;        // la cantidad la puso la app (no el usuario)
+    const escriturasOk = {};        // escrituras confirmadas por usuario (descarta GETs viejos)
     const FAVORITOS = ['Mate cebado', 'Café con leche descremada', 'Huevo entero', 'Banana', 'Pan lactal integral'];
+    const MAX_CHIPS = 8;
+    const SEG_DESHACER = 5;
 
     const normalizarTexto = (txt) => String(txt || '')
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .trim();
+
+    const esc = (txt) => String(txt ?? '').replace(/[&<>"']/g, ch => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+    ));
+
+    function leerJSON(clave, defecto) {
+      try {
+        const v = localStorage.getItem(clave);
+        return v ? JSON.parse(v) : defecto;
+      } catch (e) {
+        return defecto;
+      }
+    }
+
+    function guardarJSON(clave, valor) {
+      try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) {}
+    }
+
+    function hoyISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // fetch tira TypeError cuando no hay red (o no llega al servidor)
+    const esErrorDeRed = (err) => err instanceof TypeError;
+
+    let cola = leerJSON('colaPendiente', []);
 
     // Registrar Service Worker para que sea PWA instalable
     if ('serviceWorker' in navigator) {
@@ -338,6 +392,7 @@
 
     function cambiarUsuario(nuevoUsuario) {
       if (usuarioActual === nuevoUsuario) return;
+      confirmarBorradoPendiente();
       usuarioActual = nuevoUsuario;
       localStorage.setItem('usuarioRegistro', usuarioActual);
       actualizarBotonesUsuario();
@@ -345,25 +400,200 @@
       aplicarTema();
     }
 
+    // Caché del último dato de cada usuario: si es de otro día, se muestran las metas sin consumos
+    function datosDeCache(cache) {
+      if (cache.fecha === hoyISO()) return cache.data;
+      return {
+        ...cache.data,
+        registros: [],
+        resumen: {
+          meta: cache.data.resumen.meta,
+          consumido: { kcal: 0, proteinas: 0, carbos: 0, grasas: 0, fibra: 0 }
+        }
+      };
+    }
+
+    function recibirDatos(usuario, data) {
+      guardarJSON('cache_' + usuario, { fecha: hoyISO(), data });
+      if (usuario === usuarioActual) renderData(data);
+    }
+
     async function cargarDatos() {
-      document.getElementById('listaRegistros').innerHTML = `<div class="loading">Cargando registro de ${usuarioActual}...</div>`;
+      const usuario = usuarioActual;
+      const marca = escriturasOk[usuario] || 0;
+      const cache = leerJSON('cache_' + usuario, null);
+      const hayCache = !!(cache && cache.data && cache.data.resumen);
+
+      if (hayCache) {
+        renderData(datosDeCache(cache));
+      } else {
+        document.getElementById('listaRegistros').innerHTML = `<div class="loading">Cargando registro de ${esc(usuario)}...</div>`;
+      }
+
       try {
-        const data = await apiGet(usuarioActual);
-        renderData(data);
+        const data = await apiGet(usuario);
+        sinConexion = false;
+        // Si mientras tanto se confirmó una escritura, su respuesta es más nueva: descartar este GET
+        if ((escriturasOk[usuario] || 0) === marca) recibirDatos(usuario, data);
       } catch (err) {
-        document.getElementById('listaRegistros').innerHTML = `<div class="loading" style="color:var(--danger);">Error: ${err.message}</div>`;
+        if (esErrorDeRed(err)) sinConexion = true;
+        if (!hayCache && usuario === usuarioActual) {
+          document.getElementById('listaRegistros').innerHTML = `<div class="loading" style="color:var(--danger);">Error: ${esc(err.message)}</div>`;
+        }
+      }
+      actualizarEstadoRed();
+    }
+
+    // ---------- Cola de envíos (guardado optimista + sin conexión) ----------
+
+    function guardarCola() {
+      guardarJSON('colaPendiente', cola);
+    }
+
+    function encolar(op) {
+      op.id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      cola.push(op);
+      guardarCola();
+      renderLista();
+      actualizarEstadoRed();
+      procesarCola();
+    }
+
+    function quitarDeCola(op) {
+      cola = cola.filter(x => x.id !== op.id);
+      guardarCola();
+    }
+
+    async function procesarCola() {
+      if (procesandoCola) return;
+      procesandoCola = true;
+      try {
+        while (cola.length) {
+          const op = cola[0];
+          const payload = { ...op.payload };
+
+          if (op.tipo === 'delete') {
+            // El rowIndex se resuelve contra el último dato del servidor (las filas se corren al borrar)
+            const cache = leerJSON('cache_' + op.usuario, null);
+            const regs = cache && cache.fecha === hoyISO() ? (cache.data.registros || []) : [];
+            const r = resolverMatch(regs, op.match);
+            if (!r) { quitarDeCola(op); continue; }
+            payload.rowIndex = r.rowIndex;
+          }
+
+          try {
+            const data = await apiPost(payload);
+            sinConexion = false;
+            quitarDeCola(op);
+            escriturasOk[op.usuario] = (escriturasOk[op.usuario] || 0) + 1;
+            recibirDatos(op.usuario, data);
+          } catch (err) {
+            if (esErrorDeRed(err)) {
+              sinConexion = true;
+              break;
+            }
+            quitarDeCola(op);
+            alert(`No se pudo guardar "${op.descripcion}": ${err.message}`);
+          }
+        }
+      } finally {
+        procesandoCola = false;
+        renderLista();
+        actualizarEstadoRed();
       }
     }
 
+    function actualizarEstadoRed() {
+      const el = document.getElementById('estadoRed');
+      const n = cola.length;
+      if (sinConexion || !navigator.onLine) {
+        el.innerText = n
+          ? `Sin conexión · ${n} ${n === 1 ? 'carga pendiente' : 'cargas pendientes'}, se envían al volver la señal`
+          : 'Sin conexión · mostrando lo último guardado';
+        el.style.display = 'block';
+      } else {
+        el.style.display = 'none';
+      }
+    }
+
+    // ---------- Borrado con "Deshacer" ----------
+
+    // Busca el registro que corresponde a un borrado: primero por fila exacta, si no por contenido
+    function resolverMatch(registros, m, usados = new Set()) {
+      return registros.find(r => !usados.has(r) && r.rowIndex === m.rowIndex && r.alimento === m.alimento && String(r.cantidad) === String(m.cantidad))
+        || registros.find(r => !usados.has(r) && r.alimento === m.alimento && r.comida === m.comida && String(r.cantidad) === String(m.cantidad));
+    }
+
+    function registrosVisibles(registros) {
+      const matchers = cola
+        .filter(op => op.tipo === 'delete' && op.usuario === usuarioActual)
+        .map(op => op.match);
+      if (undoBorrado && undoBorrado.usuario === usuarioActual) matchers.push(undoBorrado.match);
+      const usados = new Set();
+      matchers.forEach(m => {
+        const r = resolverMatch(registros, m, usados);
+        if (r) usados.add(r);
+      });
+      return registros.filter(r => !usados.has(r));
+    }
+
+    function borrar(idx) {
+      const r = filasLista[idx];
+      if (!r || r.pendiente) return;
+      confirmarBorradoPendiente();
+      undoBorrado = {
+        usuario: usuarioActual,
+        descripcion: r.alimento,
+        match: { rowIndex: r.rowIndex, alimento: r.alimento, comida: r.comida, cantidad: r.cantidad }
+      };
+      undoBorrado.timer = setTimeout(confirmarBorradoPendiente, SEG_DESHACER * 1000);
+      renderLista();
+      document.getElementById('toastTxt').textContent = `Borraste "${r.alimento}"`;
+      document.getElementById('toast').style.display = 'flex';
+    }
+
+    function ocultarToast() {
+      document.getElementById('toast').style.display = 'none';
+    }
+
+    function confirmarBorradoPendiente() {
+      if (!undoBorrado) return;
+      const u = undoBorrado;
+      undoBorrado = null;
+      clearTimeout(u.timer);
+      ocultarToast();
+      encolar({
+        tipo: 'delete',
+        usuario: u.usuario,
+        descripcion: 'borrar ' + u.descripcion,
+        payload: { action: 'deleteEntry', usuario: u.usuario },
+        match: u.match
+      });
+    }
+
+    function deshacerBorrado() {
+      if (!undoBorrado) return;
+      clearTimeout(undoBorrado.timer);
+      undoBorrado = null;
+      ocultarToast();
+      renderLista();
+    }
+
+    // ---------- Render ----------
+
     function renderData(data) {
+      ultimoData = data;
       allAlimentos = data.alimentos || [];
       filtrarAlimentos();
       renderFavoritos();
+      renderResumen(data.resumen);
+      renderLista();
+    }
 
-      const c = data.resumen.consumido;
-      const m = data.resumen.meta;
+    function renderResumen(resumen) {
+      const c = resumen.consumido;
+      const m = resumen.meta;
       ultimoResumen = { c, m };
-      registrosHoy = data.registros || [];
       const rest = Math.round(m.kcal - c.kcal);
       const pct = Math.min((c.kcal / (m.kcal || 1)) * 100, 100);
 
@@ -390,14 +620,35 @@
         fill.classList.toggle('over', meta > 0 && cons > meta);
       });
 
+      // Cuánto falta para las metas de proteína y fibra (las kcal ya se ven arriba)
+      const falta = (key) => Math.round((Number(m[key]) || 0) - (Number(c[key]) || 0));
+      const fProt = falta('proteinas');
+      const fFib = falta('fibra');
+      const partes = [];
+      if (fProt > 0) partes.push(`<b>${fProt}g</b> de proteína`);
+      if (fFib > 0) partes.push(`<b>${fFib}g</b> de fibra`);
+      document.getElementById('faltan').innerHTML = partes.length
+        ? 'Te faltan ' + partes.join(' y ')
+        : 'Metas de proteína y fibra cumplidas ✓';
+    }
+
+    function renderLista() {
       const lista = document.getElementById('listaRegistros');
-      if (!data.registros.length) {
+      if (!ultimoData) return;
+
+      const servidor = registrosVisibles(ultimoData.registros || []);
+      const pendientes = cola
+        .filter(op => op.usuario === usuarioActual && op.preview)
+        .map(op => ({ ...op.preview, pendiente: true }));
+      filasLista = [...servidor, ...pendientes];
+
+      if (!filasLista.length) {
         lista.innerHTML = '<div class="loading">Todavía no cargaste comidas hoy.</div>';
         return;
       }
 
       const grupos = {};
-      data.registros.forEach(r => {
+      filasLista.forEach(r => {
         const key = r.comida || 'Otros';
         if (!grupos[key]) grupos[key] = [];
         grupos[key].push(r);
@@ -411,21 +662,26 @@
 
       lista.innerHTML = comidasPresentes.map(comida => {
         const items = grupos[comida];
-        const totalKcal = Math.round(items.reduce((s, x) => s + x.kcal, 0));
-        const totalProt = Math.round(items.reduce((s, x) => s + x.proteinas, 0));
+        // Los totales del grupo cuentan solo lo confirmado, igual que el resumen de arriba
+        const confirmados = items.filter(x => !x.pendiente);
+        const totalKcal = Math.round(confirmados.reduce((s, x) => s + x.kcal, 0));
+        const totalProt = Math.round(confirmados.reduce((s, x) => s + x.proteinas, 0));
 
         const itemsHtml = items.map(r => {
-          const idx = registrosHoy.indexOf(r);
-          const repetible = allAlimentos.some(a => a.nombre === r.alimento);
+          const idx = filasLista.indexOf(r);
+          const repetible = !r.pendiente && allAlimentos.some(a => a.nombre === r.alimento);
+          const acciones = r.pendiente
+            ? `<span class="tag-pend">${sinConexion ? 'Pendiente' : 'Guardando…'}</span>`
+            : `${repetible ? `<button class="btn-rep" onclick="repetir(${idx})">+1</button>` : ''}
+              <button class="btn-del" onclick="borrar(${idx})">Borrar</button>`;
           return `
-          <div class="item">
+          <div class="item${r.pendiente ? ' pendiente' : ''}">
             <div class="item-info">
-              <div class="title">${r.alimento} <span style="font-weight:400; color:var(--muted);">(${r.cantidad})</span></div>
+              <div class="title">${esc(r.alimento)} <span style="font-weight:400; color:var(--muted);">(${esc(r.cantidad)})</span></div>
               <div class="sub"><b>${Math.round(r.kcal)} kcal</b> · P: ${Math.round(r.proteinas)}g | C: ${Math.round(r.carbos)}g | G: ${Math.round(r.grasas)}g</div>
             </div>
             <div class="item-actions">
-              ${repetible ? `<button class="btn-rep" onclick="repetir(${idx}, this)">+1</button>` : ''}
-              <button class="btn-del" onclick="borrar(${r.rowIndex})">Borrar</button>
+              ${acciones}
             </div>
           </div>
         `;
@@ -434,7 +690,7 @@
         return `
           <div class="meal-group">
             <div class="meal-header">
-              <span class="meal-title">${comida}</span>
+              <span class="meal-title">${esc(comida)}</span>
               <span class="meal-sub">${totalKcal} kcal · P: ${totalProt}g</span>
             </div>
             ${itemsHtml}
@@ -444,19 +700,13 @@
     }
 
     function filtrarAlimentos() {
-      const normalizar = (txt) => String(txt || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim();
-
-      const q = normalizar(document.getElementById('buscador').value);
+      const q = normalizarTexto(document.getElementById('buscador').value);
       const sel = document.getElementById('alimento');
       const prevVal = sel.value;
 
       const filtrados = q === ''
         ? allAlimentos
-        : allAlimentos.filter(a => normalizar(a.nombre).includes(q));
+        : allAlimentos.filter(a => normalizarTexto(a.nombre).includes(q));
 
       if (!filtrados.length) {
         sel.innerHTML = '<option value="">Sin resultados para esa búsqueda</option>';
@@ -465,7 +715,7 @@
       }
 
       sel.innerHTML = filtrados
-        .map(a => `<option value="${a.nombre}">${a.nombre} (${a.estado})</option>`)
+        .map(a => `<option value="${esc(a.nombre)}">${esc(a.nombre)} (${esc(a.estado)})</option>`)
         .join('');
 
       if (filtrados.some(a => a.nombre === prevVal)) sel.value = prevVal;
@@ -479,15 +729,67 @@
         || allAlimentos.find(a => normalizarTexto(a.nombre).includes(n));
     }
 
+    // Preferencias por usuario guardadas en el teléfono: usos y última cantidad de cada alimento
+    function leerPrefs() {
+      return leerJSON('prefs_' + usuarioActual, {});
+    }
+
+    function registrarUso(nombre, modo, valor) {
+      const prefs = leerPrefs();
+      const e = prefs[nombre] || { usos: 0 };
+      e.usos += 1;
+      e.ultimo = Date.now();
+      if (modo && valor > 0) {
+        e.modo = modo;
+        e.valor = valor;
+      }
+      prefs[nombre] = e;
+      guardarJSON('prefs_' + usuarioActual, prefs);
+    }
+
     function renderFavoritos() {
       const row = document.getElementById('favRow');
-      const encontrados = FAVORITOS
-        .map(fav => ({ fav, a: buscarFavorito(fav) }))
-        .filter(x => x.a);
-      row.style.display = encontrados.length ? 'flex' : 'none';
-      row.innerHTML = encontrados
-        .map(x => `<button type="button" class="fav-chip" data-nombre="${x.a.nombre.replace(/"/g, '&quot;')}" onclick="elegirFavorito(this.dataset.nombre)">${x.fav}</button>`)
+      const prefs = leerPrefs();
+      // Primero lo que más usa cada uno (2+ veces), después los sugeridos por defecto
+      const masUsados = Object.keys(prefs)
+        .filter(n => prefs[n].usos >= 2 && allAlimentos.some(a => a.nombre === n))
+        .sort((x, y) => (prefs[y].usos - prefs[x].usos) || ((prefs[y].ultimo || 0) - (prefs[x].ultimo || 0)))
+        .map(n => ({ label: n, nombre: n }));
+      const sugeridos = FAVORITOS
+        .map(fav => {
+          const a = buscarFavorito(fav);
+          return a ? { label: fav, nombre: a.nombre } : null;
+        })
+        .filter(x => x && !masUsados.some(u => u.nombre === x.nombre));
+      const chips = [...masUsados, ...sugeridos].slice(0, MAX_CHIPS);
+
+      row.style.display = chips.length ? 'flex' : 'none';
+      row.innerHTML = chips
+        .map(x => `<button type="button" class="fav-chip" data-nombre="${esc(x.nombre)}" onclick="elegirFavorito(this.dataset.nombre)">${esc(x.label)}</button>`)
         .join('');
+    }
+
+    // Pone la cantidad que usaste la última vez; si no hay y usarDefecto, una porción típica
+    function aplicarCantidadRecordada(a, usarDefecto) {
+      const pref = leerPrefs()[a.nombre];
+      const inp = document.getElementById('cantidad');
+      if (pref && pref.modo && pref.valor > 0) {
+        cambiarModo(pref.modo);
+        inp.value = pref.valor;
+      } else if (usarDefecto) {
+        // Contable = tiene medida casera cargada en la planilla
+        if (a.medidaCasera) {
+          cambiarModo('u');
+          inp.value = '1';
+        } else {
+          cambiarModo('g');
+          inp.value = a.porcionBase || 100;
+        }
+      } else {
+        return;
+      }
+      cantidadAuto = true;
+      actualizarPreview();
     }
 
     function elegirFavorito(nombre) {
@@ -496,14 +798,23 @@
       document.getElementById('buscador').value = a.nombre;
       filtrarAlimentos();
       document.getElementById('alimento').value = a.nombre;
-      // Contable = tiene medida casera cargada en la planilla
-      if (a.medidaCasera) {
-        cambiarModo('u');
-        document.getElementById('cantidad').value = '1';
-      } else {
-        cambiarModo('g');
-        document.getElementById('cantidad').value = a.porcionBase || 100;
-      }
+      aplicarCantidadRecordada(a, true);
+    }
+
+    function onCambioAlimento() {
+      const a = allAlimentos.find(x => x.nombre === document.getElementById('alimento').value);
+      // No pisar una cantidad que escribió el usuario
+      if (a && (cantidadAuto || !document.getElementById('cantidad').value)) aplicarCantidadRecordada(a, false);
+      actualizarPreview();
+    }
+
+    function onBuscar() {
+      filtrarAlimentos();
+      onCambioAlimento();
+    }
+
+    function onCantidadInput() {
+      cantidadAuto = false;
       actualizarPreview();
     }
 
@@ -541,28 +852,23 @@
       }
     }
 
-    async function repetir(idx, btn) {
-      const r = registrosHoy[idx];
-      if (!r) return;
+    function repetir(idx) {
+      const r = filasLista[idx];
+      if (!r || r.pendiente) return;
       const cantidad = parseFloat(String(r.cantidad).replace(',', '.'));
       if (!cantidad || cantidad <= 0) return alert('No se pudo leer la cantidad de este registro.');
 
-      btn.disabled = true;
-      btn.innerText = '…';
-      try {
-        const data = await apiPost({
-          action: 'addEntry',
-          usuario: usuarioActual,
-          comida: r.comida,
-          alimento: r.alimento,
-          cantidad
-        });
-        renderData(data);
-      } catch (err) {
-        alert('Error: ' + err.message);
-        btn.disabled = false;
-        btn.innerText = '+1';
-      }
+      registrarUso(r.alimento);
+      encolar({
+        tipo: 'add',
+        usuario: usuarioActual,
+        descripcion: r.alimento,
+        payload: { action: 'addEntry', usuario: usuarioActual, comida: r.comida, alimento: r.alimento, cantidad },
+        preview: {
+          comida: r.comida, alimento: r.alimento, cantidad: r.cantidad,
+          kcal: r.kcal, proteinas: r.proteinas, carbos: r.carbos, grasas: r.grasas
+        }
+      });
     }
 
     function cambiarModo(nuevoModo) {
@@ -578,6 +884,7 @@
       document.getElementById('btnMas').style.display = esUnidad ? 'block' : 'none';
       document.getElementById('cantidad').placeholder = esUnidad ? 'Ej: 1' : 'Ej: 150';
       document.getElementById('cantidad').value = esUnidad ? '1' : '';
+      cantidadAuto = true;
       actualizarPreview();
     }
 
@@ -585,6 +892,7 @@
       const inp = document.getElementById('cantidad');
       const actual = Number(inp.value) || 0;
       inp.value = Math.max(0.5, actual + delta);
+      cantidadAuto = false;
       actualizarPreview();
     }
 
@@ -606,7 +914,7 @@
       }
       const f = gramos / (a.porcionBase || 100);
       const extraUnidad = modoCarga === 'u'
-        ? `<b>${unidades} unid.</b> (${a.medidaCasera || (a.porcionBase + 'g')}) ≈ `
+        ? `<b>${unidades} unid.</b> (${esc(a.medidaCasera || (a.porcionBase + 'g'))}) ≈ `
         : '';
       box.style.display = 'block';
       box.innerHTML = `${extraUnidad}<b>${gramos}g</b> · <b>${Math.round(a.kcal * f)} kcal</b> · P: ${Math.round(a.proteinas * f)}g | C: ${Math.round(a.carbos * f)}g | G: ${Math.round(a.grasas * f)}g`;
@@ -629,34 +937,36 @@
       }
     }
 
-    async function guardar() {
+    function guardar() {
       const comida = document.getElementById('comida').value;
       const alimento = document.getElementById('alimento').value;
-      const { gramos } = obtenerGramosCalculados();
-      if (!alimento || !gramos || gramos <= 0) return alert('Ingresá un alimento y una cantidad mayor a 0.');
+      const { a, gramos } = obtenerGramosCalculados();
+      if (!a || !alimento || !gramos || gramos <= 0) return alert('Ingresá un alimento y una cantidad mayor a 0.');
+
+      const f = gramos / (a.porcionBase || 100);
+      registrarUso(alimento, modoCarga, Number(document.getElementById('cantidad').value));
+      encolar({
+        tipo: 'add',
+        usuario: usuarioActual,
+        descripcion: alimento,
+        payload: { action: 'addEntry', usuario: usuarioActual, comida, alimento, cantidad: gramos },
+        preview: {
+          comida, alimento, cantidad: gramos + 'g',
+          kcal: a.kcal * f, proteinas: a.proteinas * f, carbos: a.carbos * f, grasas: a.grasas * f
+        }
+      });
+
+      // El formulario queda libre enseguida para cargar lo siguiente
+      document.getElementById('cantidad').value = modoCarga === 'u' ? '1' : '';
+      cantidadAuto = true;
+      document.getElementById('buscador').value = '';
+      filtrarAlimentos();
+      document.getElementById('previewBox').style.display = 'none';
+      renderFavoritos();
 
       const btn = document.getElementById('btnAdd');
-      btn.disabled = true;
-      btn.innerText = 'Guardando...';
-
-      try {
-        const data = await apiPost({
-          action: 'addEntry',
-          usuario: usuarioActual,
-          comida,
-          alimento,
-          cantidad: gramos
-        });
-        document.getElementById('cantidad').value = modoCarga === 'u' ? '1' : '';
-        document.getElementById('buscador').value = '';
-        document.getElementById('previewBox').style.display = 'none';
-        renderData(data);
-      } catch (err) {
-        alert('Error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.innerText = '+ Agregar al registro';
-      }
+      btn.innerText = 'Agregado ✓';
+      setTimeout(() => { btn.innerText = '+ Agregar al registro'; }, 1200);
     }
 
     function toggleManual() {
@@ -664,7 +974,7 @@
       panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
     }
 
-    async function guardarPlatoManual() {
+    function guardarPlatoManual() {
       const comida = document.getElementById('comida').value;
       const nombrePlato = document.getElementById('mNombre').value.trim();
       const kcal = Number(document.getElementById('mKcal').value) || 0;
@@ -677,59 +987,57 @@
         return alert('Ingresá al menos el nombre del plato y las calorías estimadas.');
       }
 
-      const btn = document.getElementById('btnManual');
-      btn.disabled = true;
-      btn.innerText = 'Guardando plato...';
-
-      try {
-        const data = await apiPost({
-          action: 'addManualDish',
-          usuario: usuarioActual,
-          comida,
-          nombrePlato,
-          kcal,
-          proteinas,
-          carbos,
-          grasas,
-          fibra
-        });
-        document.getElementById('mNombre').value = '';
-        document.getElementById('mKcal').value = '';
-        document.getElementById('mProtIn').value = '';
-        document.getElementById('mCarbIn').value = '';
-        document.getElementById('mGrasIn').value = '';
-        document.getElementById('mFibIn').value = '';
-        document.getElementById('panelManual').style.display = 'none';
-        renderData(data);
-      } catch (err) {
-        alert('Error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.innerText = 'Guardar plato y sumar a hoy';
-      }
+      encolar({
+        tipo: 'add',
+        usuario: usuarioActual,
+        descripcion: nombrePlato,
+        payload: { action: 'addManualDish', usuario: usuarioActual, comida, nombrePlato, kcal, proteinas, carbos, grasas, fibra },
+        preview: { comida, alimento: nombrePlato, cantidad: '1 plato', kcal, proteinas, carbos, grasas }
+      });
+      document.getElementById('mNombre').value = '';
+      document.getElementById('mKcal').value = '';
+      document.getElementById('mProtIn').value = '';
+      document.getElementById('mCarbIn').value = '';
+      document.getElementById('mGrasIn').value = '';
+      document.getElementById('mFibIn').value = '';
+      document.getElementById('panelManual').style.display = 'none';
     }
 
-    async function borrar(rowIndex) {
-      if (!confirm('¿Borrar este registro?')) return;
-      document.getElementById('listaRegistros').innerHTML = '<div class="loading">Actualizando...</div>';
-      try {
-        const data = await apiPost({
-          action: 'deleteEntry',
-          usuario: usuarioActual,
-          rowIndex
-        });
-        renderData(data);
-      } catch (err) {
-        alert('Error: ' + err.message);
-        cargarDatos();
+    window.addEventListener('online', () => {
+      sinConexion = false;
+      actualizarEstadoRed();
+      procesarCola();
+    });
+    window.addEventListener('offline', () => {
+      sinConexion = true;
+      actualizarEstadoRed();
+      renderLista();
+    });
+
+    let diaCargado = hoyISO();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        // Si se cierra la app durante el "Deshacer", el borrado se confirma igual
+        confirmarBorradoPendiente();
+      } else {
+        if (diaCargado !== hoyISO()) {
+          diaCargado = hoyISO();
+          seleccionarComidaPorHora();
+          cargarDatos();
+        }
+        if (cola.length) procesarCola();
       }
-    }
+    });
+
+    // Reintento periódico de lo pendiente
+    setInterval(() => { if (cola.length) procesarCola(); }, 30000);
 
     window.onload = function() {
       seleccionarComidaPorHora();
       actualizarBotonesUsuario();
       cargarDatos();
       aplicarTema();
+      procesarCola();
     };
   </script>
 </body>
