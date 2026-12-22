@@ -13,6 +13,22 @@ const COL_COMIDA = 2;
 const COL_ALIMENTO = 3;
 const COL_CANTIDAD = 6;
 
+// Historial: copia de cada día que se guarda antes de limpiar las pestañas de registro
+const SHEET_HISTORIAL = 'Historial';
+// El cierre del día se archiva con la fecha de "hace HORAS_CORTE horas":
+// si el disparador corre entre las 00:00 y las 06:00, queda con la fecha del día anterior.
+const HORAS_CORTE = 6;
+
+// Convierte una celda a número. Devuelve NaN si no es un número válido:
+// por ejemplo una fecha (en planillas en español "4.2" se toma como 4 de febrero).
+function num(v) {
+  if (v instanceof Date) return NaN;
+  if (typeof v === 'number') return v;
+  const s = String(v == null ? '' : v).trim();
+  if (s === '') return 0;
+  return Number(s.replace(',', '.'));
+}
+
 // Helper para responder JSON desde doGet y doPost
 function jsonResponse(obj) {
   return ContentService
@@ -22,25 +38,34 @@ function jsonResponse(obj) {
 
 // Endpoint GET: devuelve alimentos, resumen y registros del día
 // Uso: https://script.google.com/.../exec?usuario=Sole
+// Historial: https://script.google.com/.../exec?usuario=Sole&historial=7
 function doGet(e) {
   try {
     const usuario = (e && e.parameter && e.parameter.usuario) ? e.parameter.usuario : 'Sole';
-    const data = getData(usuario);
+    const data = (e && e.parameter && e.parameter.historial)
+      ? getHistorial(usuario, e.parameter.historial)
+      : getData(usuario);
     return jsonResponse({ ok: true, data: data });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
   }
 }
 
-// Endpoint POST: ejecuta addEntry, addManualDish o deleteEntry
+// Endpoint POST: ejecuta addEntry, addManualDish, updateEntry o deleteEntry
+// Las respuestas no incluyen la Tabla de Alimentos (la app la guarda), salvo addManualDish que la cambia.
 function doPost(e) {
+  // Evita que dos cargas simultáneas (dos teléfonos) elijan la misma fila vacía
+  const lock = LockService.getScriptLock();
   try {
+    lock.waitLock(15000);
     const body = JSON.parse(e.postData.contents);
     const action = body.action;
     const usuario = body.usuario || 'Sole';
     let data;
 
-    if (action === 'addEntry') {
+    if (action === 'updateEntry') {
+      data = updateEntry(usuario, body.rowIndex, body.cantidad);
+    } else if (action === 'addEntry') {
       data = addEntry(usuario, body.comida, body.alimento, body.cantidad);
     } else if (action === 'addManualDish') {
       data = addManualDish(
@@ -62,6 +87,8 @@ function doPost(e) {
     return jsonResponse({ ok: true, data: data });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -75,11 +102,23 @@ function getSheetForUser(usuario) {
   return sh;
 }
 
-function getData(usuario) {
+// opciones.alimentos === false: no lee ni devuelve la Tabla de Alimentos (respuesta más liviana)
+function getData(usuario, opciones) {
   const user = SHEETS_POR_USUARIO[usuario] ? usuario : 'Sole';
+  const incluirAlimentos = !(opciones && opciones.alimentos === false);
+  const shReg = getSheetForUser(user);
+  const resumen = leerResumen(shReg);
+  const registros = leerRegistros(shReg);
+
+  const data = { usuario: user, resumen, registros };
+  if (incluirAlimentos) data.alimentos = leerAlimentos();
+  return data;
+}
+
+function leerAlimentos() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // 1. Leer Tabla de Alimentos (compartida por ambos)
+  // Leer Tabla de Alimentos (compartida por ambos)
   const shAlim = ss.getSheetByName(SHEET_ALIMENTOS);
   const alimValues = shAlim.getDataRange().getValues();
   const alimentos = [];
@@ -115,23 +154,39 @@ function getData(usuario) {
       const nombre = row[idxNom];
       if (!nombre || String(nombre).trim() === '') continue;
 
+      // Celdas que no son números (ej. fechas): se devuelven en 0 y se marcan para corregir
+      const camposInvalidos = [];
+      const campo = (idx, etiqueta, defecto) => {
+        if (idx === -1) return defecto;
+        const n = num(row[idx]);
+        if (isNaN(n)) {
+          camposInvalidos.push(etiqueta);
+          return defecto;
+        }
+        return n;
+      };
+
       alimentos.push({
         categoria: idxCat !== -1 ? String(row[idxCat] || '').trim() : '',
         nombre: String(nombre).trim(),
         estado: idxEst !== -1 ? String(row[idxEst] || '').trim() : '',
-        porcionBase: idxPor !== -1 ? (Number(row[idxPor]) || 100) : 100,
+        porcionBase: campo(idxPor, 'porción', 100) || 100,
         medidaCasera: idxCas !== -1 ? String(row[idxCas] || '').trim() : '',
-        kcal: idxKcal !== -1 ? (Number(row[idxKcal]) || 0) : 0,
-        proteinas: idxProt !== -1 ? (Number(row[idxProt]) || 0) : 0,
-        carbos: idxCarb !== -1 ? (Number(row[idxCarb]) || 0) : 0,
-        grasas: idxGras !== -1 ? (Number(row[idxGras]) || 0) : 0,
-        fibra: idxFib !== -1 ? (Number(row[idxFib]) || 0) : 0
+        kcal: campo(idxKcal, 'calorías', 0),
+        proteinas: campo(idxProt, 'proteínas', 0),
+        carbos: campo(idxCarb, 'carbos', 0),
+        grasas: campo(idxGras, 'grasas', 0),
+        fibra: campo(idxFib, 'fibra', 0),
+        invalido: camposInvalidos.length > 0,
+        camposInvalidos
       });
     }
   }
 
-  // 2. Leer Resumen y Entradas de la pestaña del usuario elegido
-  const shReg = getSheetForUser(user);
+  return alimentos;
+}
+
+function leerResumen(shReg) {
   const resumenRange = shReg.getRange('C6:G7').getValues();
   const resumen = {
     consumido: {
@@ -149,7 +204,10 @@ function getData(usuario) {
       fibra: Number(resumenRange[1][4]) || 25
     }
   };
+  return resumen;
+}
 
+function leerRegistros(shReg) {
   const lastRow = Math.max(shReg.getLastRow(), FILA_INICIO_CARGA);
   const numRows = lastRow - FILA_INICIO_CARGA + 1;
   const regValues = shReg.getRange(FILA_INICIO_CARGA, COL_COMIDA, numRows, 10).getValues();
@@ -172,10 +230,95 @@ function getData(usuario) {
     }
   }
 
-  return { usuario: user, alimentos, resumen, registros };
+  return registros;
+}
+
+// ---------- Historial ----------
+
+function getHistorialSheet(ss) {
+  let sh = ss.getSheetByName(SHEET_HISTORIAL);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_HISTORIAL);
+    sh.getRange(1, 1, 1, 10).setValues([[
+      'Fecha', 'Usuario', 'Comida', 'Alimento', 'Cantidad', 'Kcal', 'Proteínas', 'Carbos', 'Grasas', 'Fibra'
+    ]]);
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@'); // fecha como texto yyyy-MM-dd
+  }
+  return sh;
+}
+
+function fechaComoTexto(v, tz) {
+  return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim();
+}
+
+// Copia los registros del día a la pestaña Historial (una vez por fecha y usuario)
+function archivarDia() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tz = ss.getSpreadsheetTimeZone();
+  const fecha = Utilities.formatDate(new Date(Date.now() - HORAS_CORTE * 3600 * 1000), tz, 'yyyy-MM-dd');
+  const sh = getHistorialSheet(ss);
+
+  const ultima = sh.getLastRow();
+  const existentes = ultima > 1 ? sh.getRange(2, 1, ultima - 1, 2).getValues() : [];
+  const yaArchivado = (usuario) => existentes.some(r => fechaComoTexto(r[0], tz) === fecha && String(r[1]) === usuario);
+
+  const filas = [];
+  Object.keys(SHEETS_POR_USUARIO).forEach(usuario => {
+    if (yaArchivado(usuario)) return;
+    leerRegistros(getSheetForUser(usuario)).forEach(r => {
+      filas.push([fecha, usuario, r.comida, r.alimento, r.cantidad, r.kcal, r.proteinas, r.carbos, r.grasas, r.fibra]);
+    });
+  });
+
+  if (filas.length) {
+    sh.getRange(sh.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
+  }
+}
+
+// Últimos N días guardados del usuario (sin incluir hoy), del más reciente al más viejo
+function getHistorial(usuario, dias) {
+  const user = SHEETS_POR_USUARIO[usuario] ? usuario : 'Sole';
+  const n = Math.min(Math.max(Number(dias) || 7, 1), 60);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tz = ss.getSpreadsheetTimeZone();
+  const desde = Utilities.formatDate(new Date(Date.now() - n * 24 * 3600 * 1000), tz, 'yyyy-MM-dd');
+  const meta = leerResumen(getSheetForUser(user)).meta;
+
+  const sh = ss.getSheetByName(SHEET_HISTORIAL);
+  if (!sh || sh.getLastRow() < 2) return { usuario: user, meta, dias: [] };
+
+  const valores = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues();
+  const porFecha = {};
+  valores.forEach(v => {
+    const fecha = fechaComoTexto(v[0], tz);
+    if (String(v[1]) !== user || fecha < desde) return;
+    if (!porFecha[fecha]) {
+      porFecha[fecha] = { fecha, kcal: 0, proteinas: 0, carbos: 0, grasas: 0, fibra: 0, registros: [] };
+    }
+    const d = porFecha[fecha];
+    const r = {
+      comida: String(v[2] || ''),
+      alimento: String(v[3] || ''),
+      cantidad: Number(v[4]) || 0,
+      kcal: Number(v[5]) || 0,
+      proteinas: Number(v[6]) || 0,
+      carbos: Number(v[7]) || 0,
+      grasas: Number(v[8]) || 0,
+      fibra: Number(v[9]) || 0
+    };
+    d.registros.push(r);
+    ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra'].forEach(k => { d[k] += r[k]; });
+  });
+
+  const lista = Object.keys(porFecha).sort().reverse().map(f => porFecha[f]);
+  return { usuario: user, meta, dias: lista };
 }
 
 function limpiarRegistrosDiarios() {
+  // Primero se guarda el día en Historial; si falla, no se borra nada
+  archivarDia();
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const pestañas = ['Registro Sole', 'Registro Ivan'];
 
@@ -217,7 +360,24 @@ function addEntry(usuario, comida, alimento, cantidad) {
   shReg.getRange(targetRow, COL_CANTIDAD).setValue(Number(cantidad));
 
   SpreadsheetApp.flush();
-  return getData(usuario);
+  return getData(usuario, { alimentos: false });
+}
+
+// Cambia solo la cantidad de un registro existente (las fórmulas recalculan el resto)
+function updateEntry(usuario, rowIndex, cantidad) {
+  const fila = Number(rowIndex);
+  const n = Number(cantidad);
+  if (!fila || fila < FILA_INICIO_CARGA) throw new Error('Fila inválida: ' + rowIndex);
+  if (!(n > 0)) throw new Error('La cantidad tiene que ser mayor a 0.');
+
+  const shReg = getSheetForUser(usuario);
+  if (String(shReg.getRange(fila, COL_ALIMENTO).getValue()).trim() === '') {
+    throw new Error('Ese registro ya no existe. Actualizá la app.');
+  }
+  shReg.getRange(fila, COL_CANTIDAD).setValue(n);
+
+  SpreadsheetApp.flush();
+  return getData(usuario, { alimentos: false });
 }
 
 function addManualDish(usuario, comida, nombrePlato, kcal, proteinas, carbos, grasas, fibra) {
@@ -283,12 +443,16 @@ function addManualDish(usuario, comida, nombrePlato, kcal, proteinas, carbos, gr
 }
 
 function deleteEntry(usuario, rowIndex) {
+  // Protege el encabezado y el resumen (filas 1 a 11) de un rowIndex equivocado
+  const fila = Number(rowIndex);
+  if (!fila || fila < FILA_INICIO_CARGA) throw new Error('Fila inválida: ' + rowIndex);
+
   const shReg = getSheetForUser(usuario);
 
-  shReg.getRange(rowIndex, COL_COMIDA).clearContent();
-  shReg.getRange(rowIndex, COL_ALIMENTO).clearContent();
-  shReg.getRange(rowIndex, COL_CANTIDAD).clearContent();
+  shReg.getRange(fila, COL_COMIDA).clearContent();
+  shReg.getRange(fila, COL_ALIMENTO).clearContent();
+  shReg.getRange(fila, COL_CANTIDAD).clearContent();
 
   SpreadsheetApp.flush();
-  return getData(usuario);
+  return getData(usuario, { alimentos: false });
 }
