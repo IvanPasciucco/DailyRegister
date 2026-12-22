@@ -15,9 +15,26 @@ const COL_CANTIDAD = 6;
 
 // Historial: copia de cada día que se guarda antes de limpiar las pestañas de registro
 const SHEET_HISTORIAL = 'Historial';
-// El cierre del día se archiva con la fecha de "hace HORAS_CORTE horas":
-// si el disparador corre entre las 00:00 y las 06:00, queda con la fecha del día anterior.
+const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
+// El cierre corre a las 00 (Argentina). Se archiva con la fecha de "hace HORAS_CORTE horas":
+// cualquier corrida entre las 00:00 y las 06:00 queda con la fecha del día que se cierra.
 const HORAS_CORTE = 6;
+
+// Ejecutar UNA vez a mano desde el editor: crea el disparador diario de limpiarRegistrosDiarios
+// a las 00 hora Argentina (Google lo corre en algún momento entre 00:00 y 01:00).
+// Si ya había disparadores para esa función, los reemplaza para que no corra dos veces.
+function instalarDisparador() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'limpiarRegistrosDiarios')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+
+  ScriptApp.newTrigger('limpiarRegistrosDiarios')
+    .timeBased()
+    .everyDays(1)
+    .atHour(0)
+    .inTimezone(ZONA_HORARIA)
+    .create();
+}
 
 // Convierte una celda a número. Devuelve NaN si no es un número válido:
 // por ejemplo una fecha (en planillas en español "4.2" se toma como 4 de febrero).
@@ -255,7 +272,7 @@ function fechaComoTexto(v, tz) {
 // Copia los registros del día a la pestaña Historial (una vez por fecha y usuario)
 function archivarDia() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const tz = ss.getSpreadsheetTimeZone();
+  const tz = ZONA_HORARIA;
   const fecha = Utilities.formatDate(new Date(Date.now() - HORAS_CORTE * 3600 * 1000), tz, 'yyyy-MM-dd');
   const sh = getHistorialSheet(ss);
 
@@ -281,7 +298,7 @@ function getHistorial(usuario, dias) {
   const user = SHEETS_POR_USUARIO[usuario] ? usuario : 'Sole';
   const n = Math.min(Math.max(Number(dias) || 7, 1), 60);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const tz = ss.getSpreadsheetTimeZone();
+  const tz = ZONA_HORARIA;
   const desde = Utilities.formatDate(new Date(Date.now() - n * 24 * 3600 * 1000), tz, 'yyyy-MM-dd');
   const meta = leerResumen(getSheetForUser(user)).meta;
 
