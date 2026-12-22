@@ -62,7 +62,22 @@
     .macros-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
     .macro-box { background: #f8f9fa; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); }
     .macro-box .label { font-size: 11px; color: var(--muted); display: block; }
-    .macro-box .val { font-size: 13px; font-weight: 700; }
+    .macro-box .val { font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .macro-bar { background: var(--border); border-radius: 99px; height: 6px; overflow: hidden; margin-top: 6px; }
+    .macro-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 99px; transition: width 0.3s ease; }
+    .macro-fill.over { background: var(--danger); }
+
+    /* Favoritos rápidos */
+    .fav-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; margin-top: 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .fav-row::-webkit-scrollbar { display: none; }
+    .fav-chip { flex: none; white-space: nowrap; min-height: 36px; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--primary-soft, #f8f9fa); color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+    .fav-chip:active { background: var(--primary); color: #fff; }
+
+    /* Acciones por item y botón secundario */
+    .item-actions { display: flex; gap: 6px; flex: none; margin-left: 8px; }
+    .btn-rep { background: var(--primary-soft, #f8f9fa); color: var(--primary); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; min-width: 40px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .btn-rep:disabled { opacity: 0.6; }
+    .btn-secondary { width: 100%; margin-top: 12px; padding: 12px; background: var(--primary-soft, #f8f9fa); color: var(--primary); border: 1px solid var(--primary); border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
 
     label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
     select, input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; background: #fff; }
@@ -191,10 +206,10 @@
       <div class="bar-bg"><div class="bar-fill" id="kcalBar" style="width: 0%;"></div></div>
 
       <div class="macros-grid">
-        <div class="macro-box"><span class="label">Proteínas</span><span class="val" id="mProt">0g</span></div>
-        <div class="macro-box"><span class="label">Carbos</span><span class="val" id="mCarb">0g</span></div>
-        <div class="macro-box"><span class="label">Grasas</span><span class="val" id="mGras">0g</span></div>
-        <div class="macro-box"><span class="label">Fibra</span><span class="val" id="mFib">0g</span></div>
+        <div class="macro-box"><span class="label">Proteínas</span><span class="val" id="mProt">0g</span><div class="macro-bar"><div class="macro-fill" id="bProt"></div></div></div>
+        <div class="macro-box"><span class="label">Carbos</span><span class="val" id="mCarb">0g</span><div class="macro-bar"><div class="macro-fill" id="bCarb"></div></div></div>
+        <div class="macro-box"><span class="label">Grasas</span><span class="val" id="mGras">0g</span><div class="macro-bar"><div class="macro-fill" id="bGras"></div></div></div>
+        <div class="macro-box"><span class="label">Fibra</span><span class="val" id="mFib">0g</span><div class="macro-bar"><div class="macro-fill" id="bFib"></div></div></div>
       </div>
     </div>
 
@@ -208,6 +223,8 @@
         <option value="Cena">Cena</option>
         <option value="Colación">Colación</option>
       </select>
+
+      <div class="fav-row" id="favRow" style="display:none;"></div>
 
       <label for="buscador">Buscar y elegir alimento</label>
       <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." oninput="filtrarAlimentos()">
@@ -270,6 +287,7 @@
     <div class="card">
       <h2>Cargado hoy</h2>
       <div id="listaRegistros"><div class="loading">Cargando datos de la planilla...</div></div>
+      <button type="button" class="btn-secondary" id="btnCopiar" onclick="copiarResumen()">Copiar resumen de hoy</button>
     </div>
   </div>
 
@@ -279,6 +297,15 @@
     let usuarioActual = localStorage.getItem('usuarioRegistro') || 'Sole';
     let allAlimentos = [];
     let modoCarga = 'g';
+    let ultimoResumen = null;
+    let registrosHoy = [];
+    const FAVORITOS = ['Mate cebado', 'Café con leche descremada', 'Huevo entero', 'Banana', 'Pan lactal integral'];
+
+    const normalizarTexto = (txt) => String(txt || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
 
     // Registrar Service Worker para que sea PWA instalable
     if ('serviceWorker' in navigator) {
@@ -331,9 +358,12 @@
     function renderData(data) {
       allAlimentos = data.alimentos || [];
       filtrarAlimentos();
+      renderFavoritos();
 
       const c = data.resumen.consumido;
       const m = data.resumen.meta;
+      ultimoResumen = { c, m };
+      registrosHoy = data.registros || [];
       const rest = Math.round(m.kcal - c.kcal);
       const pct = Math.min((c.kcal / (m.kcal || 1)) * 100, 100);
 
@@ -346,10 +376,19 @@
       bar.style.width = pct + '%';
       bar.classList.toggle('over', c.kcal > m.kcal);
 
-      document.getElementById('mProt').innerText = Math.round(c.proteinas) + '/' + Math.round(m.proteinas) + 'g';
-      document.getElementById('mCarb').innerText = Math.round(c.carbos) + 'g';
-      document.getElementById('mGras').innerText = Math.round(c.grasas) + 'g';
-      document.getElementById('mFib').innerText = Math.round(c.fibra) + 'g';
+      [
+        ['proteinas', 'mProt', 'bProt'],
+        ['carbos', 'mCarb', 'bCarb'],
+        ['grasas', 'mGras', 'bGras'],
+        ['fibra', 'mFib', 'bFib']
+      ].forEach(([key, valId, barId]) => {
+        const cons = Number(c[key]) || 0;
+        const meta = Number(m[key]) || 0;
+        document.getElementById(valId).innerText = Math.round(cons) + '/' + Math.round(meta) + 'g';
+        const fill = document.getElementById(barId);
+        fill.style.width = (meta > 0 ? Math.min((cons / meta) * 100, 100) : 0) + '%';
+        fill.classList.toggle('over', meta > 0 && cons > meta);
+      });
 
       const lista = document.getElementById('listaRegistros');
       if (!data.registros.length) {
@@ -375,15 +414,22 @@
         const totalKcal = Math.round(items.reduce((s, x) => s + x.kcal, 0));
         const totalProt = Math.round(items.reduce((s, x) => s + x.proteinas, 0));
 
-        const itemsHtml = items.map(r => `
+        const itemsHtml = items.map(r => {
+          const idx = registrosHoy.indexOf(r);
+          const repetible = allAlimentos.some(a => a.nombre === r.alimento);
+          return `
           <div class="item">
             <div class="item-info">
               <div class="title">${r.alimento} <span style="font-weight:400; color:var(--muted);">(${r.cantidad})</span></div>
               <div class="sub"><b>${Math.round(r.kcal)} kcal</b> · P: ${Math.round(r.proteinas)}g | C: ${Math.round(r.carbos)}g | G: ${Math.round(r.grasas)}g</div>
             </div>
-            <button class="btn-del" onclick="borrar(${r.rowIndex})">Borrar</button>
+            <div class="item-actions">
+              ${repetible ? `<button class="btn-rep" onclick="repetir(${idx}, this)">+1</button>` : ''}
+              <button class="btn-del" onclick="borrar(${r.rowIndex})">Borrar</button>
+            </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
 
         return `
           <div class="meal-group">
@@ -424,6 +470,99 @@
 
       if (filtrados.some(a => a.nombre === prevVal)) sel.value = prevVal;
       actualizarPreview();
+    }
+
+    function buscarFavorito(nombre) {
+      const n = normalizarTexto(nombre);
+      return allAlimentos.find(a => normalizarTexto(a.nombre) === n)
+        || allAlimentos.find(a => normalizarTexto(a.nombre).startsWith(n))
+        || allAlimentos.find(a => normalizarTexto(a.nombre).includes(n));
+    }
+
+    function renderFavoritos() {
+      const row = document.getElementById('favRow');
+      const encontrados = FAVORITOS
+        .map(fav => ({ fav, a: buscarFavorito(fav) }))
+        .filter(x => x.a);
+      row.style.display = encontrados.length ? 'flex' : 'none';
+      row.innerHTML = encontrados
+        .map(x => `<button type="button" class="fav-chip" data-nombre="${x.a.nombre.replace(/"/g, '&quot;')}" onclick="elegirFavorito(this.dataset.nombre)">${x.fav}</button>`)
+        .join('');
+    }
+
+    function elegirFavorito(nombre) {
+      const a = allAlimentos.find(x => x.nombre === nombre);
+      if (!a) return;
+      document.getElementById('buscador').value = a.nombre;
+      filtrarAlimentos();
+      document.getElementById('alimento').value = a.nombre;
+      // Contable = tiene medida casera cargada en la planilla
+      if (a.medidaCasera) {
+        cambiarModo('u');
+        document.getElementById('cantidad').value = '1';
+      } else {
+        cambiarModo('g');
+        document.getElementById('cantidad').value = a.porcionBase || 100;
+      }
+      actualizarPreview();
+    }
+
+    function seleccionarComidaPorHora() {
+      const ahora = new Date();
+      const min = ahora.getHours() * 60 + ahora.getMinutes();
+      let comida = 'Cena';
+      if (min >= 5 * 60 && min < 11 * 60 + 30) comida = 'Desayuno';
+      else if (min >= 11 * 60 + 30 && min < 15 * 60 + 30) comida = 'Almuerzo';
+      else if (min >= 15 * 60 + 30 && min < 20 * 60) comida = 'Merienda';
+      document.getElementById('comida').value = comida;
+    }
+
+    async function copiarResumen() {
+      if (!ultimoResumen) return alert('Todavía no se cargaron los datos de hoy.');
+      const { c, m } = ultimoResumen;
+      const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('es-AR');
+      const hoy = new Date();
+      const fecha = String(hoy.getDate()).padStart(2, '0') + '/' + String(hoy.getMonth() + 1).padStart(2, '0');
+      const texto = `${usuarioActual} · ${fecha}: ${fmt(c.kcal)} / ${fmt(m.kcal)} kcal | ` +
+        `P: ${fmt(c.proteinas)}/${fmt(m.proteinas)}g | C: ${fmt(c.carbos)}/${fmt(m.carbos)}g | ` +
+        `G: ${fmt(c.grasas)}/${fmt(m.grasas)}g | F: ${fmt(c.fibra)}/${fmt(m.fibra)}g`;
+
+      const btn = document.getElementById('btnCopiar');
+      try {
+        await navigator.clipboard.writeText(texto);
+        btn.innerText = 'Resumen copiado ✓';
+        btn.disabled = true;
+        setTimeout(() => {
+          btn.innerText = 'Copiar resumen de hoy';
+          btn.disabled = false;
+        }, 2000);
+      } catch (err) {
+        alert('No se pudo copiar automáticamente:\n\n' + texto);
+      }
+    }
+
+    async function repetir(idx, btn) {
+      const r = registrosHoy[idx];
+      if (!r) return;
+      const cantidad = parseFloat(String(r.cantidad).replace(',', '.'));
+      if (!cantidad || cantidad <= 0) return alert('No se pudo leer la cantidad de este registro.');
+
+      btn.disabled = true;
+      btn.innerText = '…';
+      try {
+        const data = await apiPost({
+          action: 'addEntry',
+          usuario: usuarioActual,
+          comida: r.comida,
+          alimento: r.alimento,
+          cantidad
+        });
+        renderData(data);
+      } catch (err) {
+        alert('Error: ' + err.message);
+        btn.disabled = false;
+        btn.innerText = '+1';
+      }
     }
 
     function cambiarModo(nuevoModo) {
@@ -587,6 +726,7 @@
     }
 
     window.onload = function() {
+      seleccionarComidaPorHora();
       actualizarBotonesUsuario();
       cargarDatos();
       aplicarTema();
