@@ -334,3 +334,17 @@ body.dark .btn-corregir { background: #ffd8a8; color: #3a2a12; }
 .compra input[type="checkbox"] { width: 20px; height: 20px; padding: 0; flex: none; accent-color: var(--primary); }
 #csvTexto { resize: vertical; font-size: 13px; }
 #csvArchivo { padding: 8px; }
+
+/* Carga con Gemini */
+label.btn-foto {
+  display: block; text-align: center; margin: 4px 0 0; padding: 15px; border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--primary-2), var(--primary)); color: #fff;
+  font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: var(--sombra-boton);
+}
+#fotoTexto { resize: vertical; font-size: 15px; }
+#btnAnalizar { margin-top: 8px; }
+.csv-fila { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.csv-fila-info { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; }
+.csv-fila .csv-gramos { width: 72px; flex: none; padding: 8px; text-align: center; }
+.csv-alternativa { margin-top: 14px; }
+.csv-alternativa summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--muted); }

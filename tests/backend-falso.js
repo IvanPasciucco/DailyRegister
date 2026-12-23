@@ -95,6 +95,12 @@ export function crearBackend() {
         if (b.metasSonFormulas) return { ok: false, error: 'Las metas se calculan con fórmulas en la pestaña "Registro Sole": cambialas ahí.' };
         Object.assign(b.meta, p.metas);
         break;
+      case 'analizarComida':
+        // Gemini simulado: no escribe nada en la planilla
+        return { ok: true, data: { modelo: 'falso', alimentos: [
+          { alimento: 'Tostada con queso crema', gramos: 60, kcal: 180, proteinas: 6, carbos: 24, grasas: 7, fibra: 1 },
+          { alimento: 'Huevo entero', gramos: 100, kcal: 155, proteinas: 13, carbos: 1, grasas: 11, fibra: 0 }
+        ] } };
       case 'addFood':
         b.alimentos.push({ ...p.alimento });
         break;

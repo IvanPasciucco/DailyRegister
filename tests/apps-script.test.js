@@ -114,6 +114,22 @@ const ctx = {
     formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
   },
   MailApp: { enviados: [], sendEmail(to, asunto, cuerpo) { this.enviados.push({ to, asunto, cuerpo }); } },
+  // Gemini simulado: lista de modelos y una respuesta configurable
+  CacheService: { getScriptCache: () => ({ get: (k) => ctx.__cache[k] || null, put: (k, v) => { ctx.__cache[k] = v; }, remove: (k) => { delete ctx.__cache[k]; } }) },
+  __cache: {},
+  __fetches: [],
+  __gemini: { codigo: 200, cuerpo: '' },
+  UrlFetchApp: {
+    fetch(url, opt) {
+      ctx.__fetches.push({ url, opt });
+      if (url.includes('/models?')) {
+        const models = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-3.0-flash-preview', 'text-embedding-004']
+          .map(n => ({ name: 'models/' + n, supportedGenerationMethods: n.startsWith('text') ? ['embedContent'] : ['generateContent'] }));
+        return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ models }) };
+      }
+      return { getResponseCode: () => ctx.__gemini.codigo, getContentText: () => ctx.__gemini.cuerpo };
+    }
+  },
   console
 };
 
@@ -305,6 +321,38 @@ describe('apps script', () => {
     ctx.limpiarRegistrosDiarios();
     expect(regSole.get(12, 12)).toBe('');
     expect(regIvan.get(11, 12)).toBe('Notas');
+  });
+
+  it('gemini: elige el Flash estable más nuevo, manda la foto y limpia la respuesta (sin lock ni escrituras)', () => {
+    expect(post({ action: 'analizarComida', usuario: 'Sole', texto: 'x' }).error).toContain('GEMINI_API_KEY');
+    ctx.__props.GEMINI_API_KEY = 'k';
+    const lista = { alimentos: [
+      { alimento: 'Huevo revuelto', gramos: 100, kcal: 150, proteinas: 12.34, carbos: 1, grasas: 11, fibra: 0 },
+      { alimento: 'Nada', gramos: 0, kcal: 10, proteinas: 0, carbos: 0, grasas: 0, fibra: 0 }
+    ] };
+    ctx.__gemini = { codigo: 200, cuerpo: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(lista) }] } }] }) };
+    const filasAntes = leerComidas().filter(Boolean).length;
+    const r = post({ action: 'analizarComida', usuario: 'Sole', imagen: 'QUJD', mimeType: 'image/jpeg', texto: 'almuerzo' });
+    expect(r.ok).toBe(true);
+    expect(r.data.modelo).toBe('gemini-2.5-flash');
+    expect(r.data.alimentos).toEqual([{ alimento: 'Huevo revuelto', gramos: 100, kcal: 150, proteinas: 12.3, carbos: 1, grasas: 11, fibra: 0 }]);
+    const llamada = ctx.__fetches[ctx.__fetches.length - 1];
+    expect(llamada.url).toContain('models/gemini-2.5-flash:generateContent');
+    expect(llamada.opt.headers['x-goog-api-key']).toBe('k');
+    const cuerpo = JSON.parse(llamada.opt.payload);
+    expect(cuerpo.contents[0].parts[0]).toEqual({ inline_data: { mime_type: 'image/jpeg', data: 'QUJD' } });
+    expect(cuerpo.generationConfig.responseMimeType).toBe('application/json');
+    expect(leerComidas().filter(Boolean).length).toBe(filasAntes);
+
+    ctx.__gemini = { codigo: 429, cuerpo: '{}' };
+    expect(post({ action: 'analizarComida', usuario: 'Sole', texto: 'x' }).error).toContain('límite');
+    ctx.__props.GEMINI_MODELO = 'models/gemini-otro';
+    ctx.__gemini = { codigo: 400, cuerpo: JSON.stringify({ error: { message: 'mal' } }) };
+    expect(post({ action: 'analizarComida', usuario: 'Sole', texto: 'x' }).error).toBe('Gemini respondió 400: mal');
+    expect(ctx.__fetches[ctx.__fetches.length - 1].url).toContain('models/gemini-otro:');
+    expect(post({ action: 'analizarComida', usuario: 'Sole' }).error).toContain('foto o una descripción');
+    delete ctx.__props.GEMINI_MODELO;
+    delete ctx.__props.GEMINI_API_KEY;
   });
 
   it('clave: opcional, y cuando existe se exige en GET y POST', () => {
