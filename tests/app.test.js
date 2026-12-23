@@ -535,6 +535,13 @@ describe('app', () => {
     expect(JSON.parse(localStorage.getItem('compras'))[0].texto).toBe('Banana (120 g)');
   });
 
+  it('gasto real: con pocos datos explica cuánto falta', () => {
+    const t = $('tarjetaGasto').textContent;
+    expect(t).toContain('Tu gasto real');
+    expect(t).toContain('Faltan');
+    expect(t).toMatch(/pesos? más/);
+  });
+
   it('navegación: pestañas, botón ＋, cerrar con ✕ o atrás, y se cierra al cargar', async () => {
     const pestaña = (v) => $('barraNav').querySelector(`[data-vista="${v}"]`);
     const hojaAbierta = () => !$('hojaAgregar').hidden;

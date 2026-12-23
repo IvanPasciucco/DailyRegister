@@ -162,3 +162,38 @@ describe('mejoras v6', () => {
     expect(aCsv(['A', 'B'], [['x;y', 1.25]])).toBe('\uFEFFA;B\r\n"x;y";1,25');
   });
 });
+
+describe('gasto real', () => {
+  const hoy = new Date(2026, 11, 23, 12);
+  const dia = (n) => isoDe(new Date(2026, 11, 23 - n));
+
+  it('calcula el gasto con lo comido y la tendencia del peso, sin días a medio cargar', async () => {
+    const { estimarGasto } = await import('../src/servicios/gasto.js');
+    const dias = Array.from({ length: 20 }, (_, i) => ({ fecha: dia(i + 1), kcal: 1800 }))
+      .concat([{ fecha: dia(21), kcal: 300 }]);                                  // día incompleto: no cuenta
+    const pesos = [27, 20, 13, 6, 1].map(n => ({ fecha: dia(n), peso: 80 - (27 - n) * 0.3 / 7 }));   // −0,3 kg/sem
+    const e = estimarGasto(dias, pesos, 1850, hoy);
+    expect(e.listo).toBe(true);
+    expect(e.diasComidos).toBe(20);
+    expect(e.kgPorSemana).toBeCloseTo(-0.3, 2);
+    expect(e.gasto).toBeCloseTo(1800 + 0.3 * 7700 / 7, 0);   // ≈ 2.130
+  });
+
+  it('pide más datos si no alcanza', async () => {
+    const { estimarGasto } = await import('../src/servicios/gasto.js');
+    const e = estimarGasto([{ fecha: dia(1), kcal: 1800 }], [{ fecha: dia(1), peso: 80 }], 1850, hoy);
+    expect(e.listo).toBe(false);
+    expect(e.faltan.join(' ')).toContain('13 días más');
+    expect(e.faltan.join(' ')).toContain('3 pesos más');
+  });
+
+  it('meta por ritmo con límites, y metas ajustadas por carbohidratos', async () => {
+    const { metaParaRitmo, ajustarMetas } = await import('../src/servicios/gasto.js');
+    expect(metaParaRitmo(2300, -0.5)).toEqual({ meta: 1750, limitada: false });
+    expect(metaParaRitmo(2130, -0.5)).toEqual({ meta: 1600, limitada: true });   // 25% de déficit como máximo
+    expect(metaParaRitmo(2130, 0)).toEqual({ meta: 2130, limitada: false });
+    expect(metaParaRitmo(1500, -0.5)).toEqual({ meta: 1200, limitada: true });
+    expect(ajustarMetas({ kcal: 1850, proteinas: 140, carbos: 192, grasas: 58, fibra: 28 }, 1650))
+      .toEqual({ kcal: 1650, proteinas: 140, carbos: 142, grasas: 58, fibra: 28 });
+  });
+});
