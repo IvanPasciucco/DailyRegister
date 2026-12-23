@@ -53,11 +53,19 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+// Clave de acceso: se guarda en Configuración del proyecto → Propiedades del script → CLAVE_APP
+// (no en el código, que es público). Si la propiedad no existe, la app funciona sin clave.
+function verificarClave(clave) {
+  const esperada = PropertiesService.getScriptProperties().getProperty('CLAVE_APP');
+  if (esperada && String(clave || '') !== esperada) throw new Error('CLAVE_INVALIDA');
+}
+
 // Endpoint GET: devuelve alimentos, resumen y registros del día
 // Uso: https://script.google.com/.../exec?usuario=Sole
 // Historial: https://script.google.com/.../exec?usuario=Sole&historial=7
 function doGet(e) {
   try {
+    verificarClave(e && e.parameter && e.parameter.clave);
     const usuario = (e && e.parameter && e.parameter.usuario) ? e.parameter.usuario : 'Sole';
     const data = (e && e.parameter && e.parameter.historial)
       ? getHistorial(usuario, e.parameter.historial)
@@ -76,11 +84,16 @@ function doPost(e) {
   try {
     lock.waitLock(15000);
     const body = JSON.parse(e.postData.contents);
+    verificarClave(body.clave);
     const action = body.action;
     const usuario = body.usuario || 'Sole';
     let data;
 
-    if (action === 'updateEntry') {
+    if (action === 'addFood') {
+      data = addFood(usuario, body.alimento);
+    } else if (action === 'setGoals') {
+      data = setGoals(usuario, body.metas);
+    } else if (action === 'updateEntry') {
       data = updateEntry(usuario, body.rowIndex, body.cantidad);
     } else if (action === 'addEntry') {
       data = addEntry(usuario, body.comida, body.alimento, body.cantidad);
@@ -132,6 +145,34 @@ function getData(usuario, opciones) {
   return data;
 }
 
+// Busca la fila de encabezados de la Tabla de Alimentos (en las primeras 15 filas)
+// y la posición (índice desde la columna A) de cada columna. null si no la encuentra.
+function leerEncabezadoAlimentos(alimValues) {
+  for (let i = 0; i < Math.min(alimValues.length, 15); i++) {
+    const fila = alimValues[i].map(c => String(c).toLowerCase().trim());
+    const posAlim = fila.findIndex(c => c === 'alimento');
+    const posEst = fila.findIndex(c => c.includes('estado'));
+
+    if (posAlim !== -1 && posEst !== -1) {
+      return {
+        fila: i,
+        ancho: fila.length,
+        idxCat: fila.findIndex(c => c.includes('categor')),
+        idxNom: posAlim,
+        idxEst: posEst,
+        idxPor: fila.findIndex(c => c.includes('porci')),
+        idxCas: fila.findIndex(c => c.includes('casera')),
+        idxKcal: fila.findIndex(c => c.includes('calor') || c.includes('kcal')),
+        idxProt: fila.findIndex(c => c.includes('prote')),
+        idxCarb: fila.findIndex(c => c.includes('carbo')),
+        idxGras: fila.findIndex(c => c.includes('grasa')),
+        idxFib: fila.findIndex(c => c.includes('fibra'))
+      };
+    }
+  }
+  return null;
+}
+
 function leerAlimentos() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -140,30 +181,9 @@ function leerAlimentos() {
   const alimValues = shAlim.getDataRange().getValues();
   const alimentos = [];
 
-  let headerRow = -1;
-  let idxCat = -1, idxNom = -1, idxEst = -1, idxPor = -1, idxCas = -1;
-  let idxKcal = -1, idxProt = -1, idxCarb = -1, idxGras = -1, idxFib = -1;
-
-  for (let i = 0; i < Math.min(alimValues.length, 15); i++) {
-    const fila = alimValues[i].map(c => String(c).toLowerCase().trim());
-    const posAlim = fila.findIndex(c => c === 'alimento');
-    const posEst = fila.findIndex(c => c.includes('estado'));
-
-    if (posAlim !== -1 && posEst !== -1) {
-      headerRow = i;
-      idxCat = fila.findIndex(c => c.includes('categor'));
-      idxNom = posAlim;
-      idxEst = posEst;
-      idxPor = fila.findIndex(c => c.includes('porci'));
-      idxCas = fila.findIndex(c => c.includes('casera'));
-      idxKcal = fila.findIndex(c => c.includes('calor') || c.includes('kcal'));
-      idxProt = fila.findIndex(c => c.includes('prote'));
-      idxCarb = fila.findIndex(c => c.includes('carbo'));
-      idxGras = fila.findIndex(c => c.includes('grasa'));
-      idxFib = fila.findIndex(c => c.includes('fibra'));
-      break;
-    }
-  }
+  const enc = leerEncabezadoAlimentos(alimValues);
+  const headerRow = enc ? enc.fila : -1;
+  const { idxCat, idxNom, idxEst, idxPor, idxCas, idxKcal, idxProt, idxCarb, idxGras, idxFib } = enc || {};
 
   if (headerRow !== -1) {
     for (let i = headerRow + 1; i < alimValues.length; i++) {
@@ -457,6 +477,64 @@ function addManualDish(usuario, comida, nombrePlato, kcal, proteinas, carbos, gr
 
   SpreadsheetApp.flush();
   return getData(usuario);
+}
+
+// Agrega un alimento a la Tabla de Alimentos ubicando cada valor según los encabezados.
+// Los valores se escriben como números (evita que "4.2" se convierta en fecha).
+function addFood(usuario, alimento) {
+  const a = alimento || {};
+  const nombre = String(a.nombre || '').trim();
+  if (!nombre) throw new Error('Ingresá el nombre del alimento.');
+  const porcion = Number(a.porcionBase);
+  if (!(porcion > 0)) throw new Error('La porción tiene que ser mayor a 0.');
+  const valores = {};
+  ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra'].forEach(k => {
+    const n = Number(a[k] === '' || a[k] == null ? 0 : a[k]);
+    if (!isFinite(n) || n < 0) throw new Error('Valor inválido en ' + k + '.');
+    valores[k] = n;
+  });
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const shAlim = ss.getSheetByName(SHEET_ALIMENTOS);
+  const alimValues = shAlim.getDataRange().getValues();
+  const enc = leerEncabezadoAlimentos(alimValues);
+  if (!enc) throw new Error('No se encontró el encabezado de "' + SHEET_ALIMENTOS + '".');
+
+  const normalizar = (s) => String(s || '').trim().toLowerCase();
+  const existe = alimValues.slice(enc.fila + 1).some(r => normalizar(r[enc.idxNom]) === normalizar(nombre));
+  if (existe) throw new Error('Ya existe un alimento llamado "' + nombre + '".');
+
+  const fila = new Array(enc.ancho).fill('');
+  const poner = (idx, v) => { if (idx !== -1) fila[idx] = v; };
+  poner(enc.idxCat, String(a.categoria || 'Agregados desde la app').trim());
+  poner(enc.idxNom, nombre);
+  poner(enc.idxEst, String(a.estado || '').trim());
+  poner(enc.idxPor, porcion);
+  poner(enc.idxCas, String(a.medidaCasera || '').trim());
+  poner(enc.idxKcal, valores.kcal);
+  poner(enc.idxProt, valores.proteinas);
+  poner(enc.idxCarb, valores.carbos);
+  poner(enc.idxGras, valores.grasas);
+  poner(enc.idxFib, valores.fibra);
+
+  shAlim.getRange(shAlim.getLastRow() + 1, 1, 1, fila.length).setValues([fila]);
+  SpreadsheetApp.flush();
+  return getData(usuario);
+}
+
+// Cambia las metas (C7:G7) del usuario. Si en la planilla son fórmulas, no las pisa.
+function setGoals(usuario, metas) {
+  const shReg = getSheetForUser(usuario);
+  const rango = shReg.getRange('C7:G7');
+  if (rango.getFormulas()[0].some(f => f)) {
+    throw new Error('Las metas se calculan con fórmulas en la pestaña "' + shReg.getName() + '": cambialas ahí.');
+  }
+  const valores = ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra'].map(k => Number(metas && metas[k]));
+  if (valores.some(v => !(v > 0))) throw new Error('Todas las metas tienen que ser mayores a 0.');
+
+  rango.setValues([valores]);
+  SpreadsheetApp.flush();
+  return getData(usuario, { alimentos: false });
 }
 
 function deleteEntry(usuario, rowIndex) {

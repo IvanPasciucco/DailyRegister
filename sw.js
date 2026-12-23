@@ -1,6 +1,6 @@
 // Guarda la app (no los datos) para que abra sin señal.
 // Estrategia "red primero": con conexión siempre trae la versión nueva; sin conexión usa la guardada.
-const CACHE = 'dailyregister-v2';
+const CACHE = 'dailyregister-v3';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
