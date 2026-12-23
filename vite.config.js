@@ -38,7 +38,16 @@ function serviceWorker() {
   };
 }
 
+// Versión visible al pie de la app: fecha de compilación (Argentina) y commit publicado
+const fechaBuild = new Intl.DateTimeFormat('es-AR', {
+  timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+}).format(new Date()).replace(',', '');
+const commit = (process.env.GITHUB_SHA || '').slice(0, 7) || 'local';
+
 export default defineConfig({
+  define: {
+    __VERSION_APP__: JSON.stringify(`${fechaBuild} · ${commit}`)
+  },
   // Rutas relativas: GitHub Pages sirve la app en /DailyRegister/
   base: './',
   plugins: [serviceWorker()],
