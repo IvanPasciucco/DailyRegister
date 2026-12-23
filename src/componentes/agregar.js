@@ -203,7 +203,7 @@ export function montarAgregar(raiz) {
     if (!a || !gramos) return alert('Ingresá un alimento y una cantidad mayor a 0.');
     const malos = camposInvalidos(a);
     if (malos.length) {
-      return alert(`"${a.nombre}" tiene mal cargado en la planilla: ${malos.join(', ')}.\nCorregilo en "Tabla de Alimentos" antes de registrarlo.`);
+      return alert(`"${a.nombre}" tiene mal cargado en la planilla: ${malos.join(', ')}.\nTocá ✏️ junto al alimento para corregirlo antes de registrarlo.`);
     }
 
     registrarUso(a.nombre, modo, Number(inpCantidad.value));
