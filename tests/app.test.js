@@ -253,9 +253,11 @@ describe('app', () => {
 
     cambiar($('comida'), 'Cena');
     const antes = b.vivas().length;
+    // Puede haber algo en Cena de pruebas anteriores (la comida por defecto depende de la hora): se cuenta la diferencia
+    const cenaAntes = b.vivas().filter(f => f.comida === 'Cena').length;
     tocar(document.querySelector('.fav-chip.combo'));
     for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
-    expect(b.vivas().filter(f => f.comida === 'Cena')).toHaveLength(combos[0].items.length);
+    expect(b.vivas().filter(f => f.comida === 'Cena')).toHaveLength(cenaAntes + combos[0].items.length);
     expect(b.vivas()).toHaveLength(antes + combos[0].items.length);
 
     tocar($('linkCombos'));
@@ -497,6 +499,28 @@ describe('app', () => {
     expect(b.alimentos.find(a => a.nombre === 'Milanesa de pollo')).toMatchObject({ porcionBase: 180, kcal: 380 });
     expect(b.alimentos.filter(a => a.nombre === 'Banana')).toHaveLength(1);
     expect($('csvVista').textContent).toBe('');
+  });
+
+  it('gemini en la app: describir, ajustar gramos, quitar una fila y cargar', async () => {
+    cambiar($('comida'), 'Merienda');
+    const panel = $('panelFoto');
+    if (panel.style.display === 'none') tocar(document.querySelector('#zonaFoto [data-accion="abrir"]'));
+    $('fotoTexto').value = 'tostada con queso y un huevo';
+    tocar($('btnAnalizar'));
+    for (let i = 0; i < 20 && !$('csvVista').textContent.trim(); i++) await esperar(50);
+    expect(b.posts[b.posts.length - 1]).toMatchObject({ action: 'analizarComida', texto: 'tostada con queso y un huevo' });
+    expect($('csvVista').textContent).toContain('Tostada con queso crema');
+    expect($('csvVista').textContent).toContain('(de la tabla)');    // el huevo ya existe
+    const g = document.querySelector('.csv-gramos[data-indice="0"]');
+    g.value = '120';
+    g.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(g.closest('.csv-fila').textContent).toContain('360 kcal');   // 180 kcal × 2
+    tocar(document.querySelector('#csvVista [data-accion="quitar"][data-indice="1"]'));
+    tocar($('btnCsv'));
+    for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
+    expect(b.vivas().filter(f => f.comida === 'Merienda').map(f => [f.alimento, f.cantidad])).toContainEqual(['Tostada con queso crema', 120]);
+    expect(b.vivas().some(f => f.comida === 'Merienda' && f.alimento === 'Huevo entero')).toBe(false);
+    expect(b.alimentos.find(a => a.nombre === 'Tostada con queso crema')).toMatchObject({ porcionBase: 60, kcal: 180 });
   });
 
   it('plan de mañana: se arma desde Más y suma totales', () => {

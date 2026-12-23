@@ -4,6 +4,7 @@
 // GET  ?usuario=Sole&historial=62    → últimos N días archivados (hasta 730)
 // GET  ?usuario=Sole&peso=90         → pesos de los últimos N días
 // POST { action, usuario, clave, ... } con las acciones de ACCIONES_POST (abajo)
+// POST { action: 'analizarComida', imagen?, mimeType?, texto? } → alimentos estimados por Gemini (no escribe)
 
 function doGet(e) {
   try {
@@ -22,11 +23,27 @@ function doGet(e) {
 // Las respuestas de los guardados no incluyen la Tabla de Alimentos (la app la guarda),
 // salvo las acciones que la cambian (addManualDish y addFood).
 function doPost(e) {
+  // Analizar una comida con Gemini no escribe nada y tarda varios segundos: va sin el lock,
+  // así no frena las cargas del otro teléfono
+  let body;
+  try {
+    body = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return jsonResponse({ ok: false, error: 'Pedido inválido.' });
+  }
+  if (body.action === 'analizarComida') {
+    try {
+      verificarClave(body.clave);
+      return jsonResponse({ ok: true, data: analizarComida(body.usuario, body) });
+    } catch (err) {
+      return jsonResponse({ ok: false, error: err.message });
+    }
+  }
+
   // Evita que dos cargas simultáneas (dos teléfonos) elijan la misma fila vacía
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
-    const body = JSON.parse(e.postData.contents);
     verificarClave(body.clave);
     const usuario = body.usuario || USUARIO_POR_DEFECTO;
     const accion = accionesPost()[body.action];

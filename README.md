@@ -85,6 +85,15 @@ Clave de acceso (opcional): en el editor, Configuración del proyecto → Propie
 - **Pestañas de registro:** la hora de cada carga va en la columna **L**, solo si su encabezado (fila 11) está vacío o dice `Hora` y la columna no tiene otros datos. Si L ya se usa para otra cosa, la hora no se guarda y no se toca nada.
 - **Historial:** se suma la columna `Hora` (K).
 
-## Carga desde una foto
+## Carga con Gemini (foto o descripción)
 
-En la hoja de agregar, "📷 Cargar desde una foto" da un pedido para copiar en Gemini (u otra IA) junto con la foto. La respuesta es un CSV (`alimento;gramos;kcal;proteinas;carbos;grasas;fibra`, valores para la cantidad del plato) que se pega o se sube. Cada fila se carga por gramos: con el alimento de la tabla si ya existe (y sus valores), o agregándolo antes con lo que estimó la IA. La app no se conecta con Gemini ni guarda ninguna clave.
+En la hoja de agregar, "📷 Cargar con foto o descripción" manda la foto (achicada a ~200 KB) o el texto al Apps Script, que consulta a Gemini y devuelve los alimentos estimados. La app muestra la lista para ajustar gramos o quitar filas antes de cargar. Cada alimento se carga por gramos: si ya está en la tabla se usan sus valores; si no, se agrega con lo estimado.
+
+Configuración (una sola vez):
+
+1. Crear una clave en [Google AI Studio](https://aistudio.google.com/apikey).
+2. En el editor de Apps Script: **Configuración del proyecto → Propiedades del script → Agregar propiedad**: `GEMINI_API_KEY` con la clave. La clave queda en el servidor; nunca va en el código (el repo es público).
+3. Opcional: `GEMINI_MODELO` (por ejemplo `gemini-2.5-flash`). Si no está, se usa el modelo Flash estable más nuevo disponible.
+4. `npm run gas:push`, abrir `Gemini.js` en el editor y ejecutar `probarGemini` (pide autorizar la conexión externa y muestra el resultado en el registro). Después `npm run gas:deploy`.
+
+Sin la clave (o sin conexión con Gemini) sigue funcionando la alternativa manual: copiar el pedido, pegarlo en Gemini con la foto y pegar en la app el CSV que devuelve (`alimento;gramos;kcal;proteinas;carbos;grasas;fibra`, valores para la cantidad del plato).
