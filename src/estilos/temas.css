@@ -1,99 +1,59 @@
-/* Temas de cada usuario y modo oscuro (pasos propios, validados contra la tarjeta oscura) */
- /* Tema Sole: Rosado pastel con detalles más femeninos */
+/* Temas de cada usuario y modo oscuro (pasos propios de cada modo, con contraste revisado sobre la tarjeta) */
+
+/* Sole: rosa pastel */
 body.theme-sole {
-  --bg: #fff5f8;
+  --bg: #fdf4f7;
   --card: #ffffff;
-  --primary: #d96b93;
-  --primary-soft: #fde8f0;
-  --accent: #7cb387;
+  --primary: #c4497a;
+  --primary-2: #d4628c;
+  --primary-soft: #fde6ef;
+  --accent: #2f8549;
   --text: #3d2c35;
   --muted: #8c6d7a;
   --danger: #d94a62;
-  --border: #f5d6e2;
-  --radius: 18px;
-  --shadow: 0 4px 14px rgba(217, 107, 147, 0.12);
+  --danger-soft: #fde7eb;
+  --border: #f6e0e9;
+  --input: #fcf3f6;
+  --shadow: 0 1px 2px rgba(180, 70, 110, 0.05), 0 10px 26px rgba(212, 98, 140, 0.10);
+  --sombra-boton: 0 8px 18px rgba(212, 98, 140, 0.32);
 }
 
-/* Tema Ivan: Celeste pastel limpio */
+/* Iván: celeste */
 body.theme-ivan {
-  --bg: #f1f7fc;
+  --bg: #f2f7fc;
   --card: #ffffff;
-  --primary: #4a90d9;
-  --primary-soft: #e6f2fc;
-  --accent: #2e9e6d;
+  --primary: #2f78c8;
+  --primary-2: #3f86d4;
+  --primary-soft: #e3f0fc;
+  --accent: #237a54;
   --text: #1e2d3b;
   --muted: #5f7487;
   --danger: #d93025;
-  --border: #d5e5f2;
-  --radius: 14px;
-  --shadow: 0 2px 8px rgba(74, 144, 217, 0.10);
+  --danger-soft: #fce8e6;
+  --border: #e2ecf5;
+  --input: #f3f7fb;
+  --shadow: 0 1px 2px rgba(30, 70, 120, 0.05), 0 10px 26px rgba(63, 134, 212, 0.10);
+  --sombra-boton: 0 8px 18px rgba(63, 134, 212, 0.32);
 }
 
-body {
-  transition: background-color 0.25s ease, color 0.25s ease;
-}
+body { transition: background-color 0.25s ease, color 0.25s ease; }
+body.theme-sole h1 { color: var(--primary); }
 
-.card {
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  border: 1px solid var(--border);
-  transition: border-radius 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-}
-
-.user-switch {
-  background: var(--primary-soft);
-  border-radius: var(--radius);
-}
-
-.user-btn.active {
-  color: var(--primary);
-  border-radius: calc(var(--radius) - 5px);
-}
-
-.macro-box {
-  background: var(--primary-soft);
-  border-color: var(--border);
-  border-radius: calc(var(--radius) - 6px);
-}
-
-.preview {
-  background: var(--primary-soft);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-.meal-header {
-  background: var(--primary-soft);
-}
-
-body.theme-sole .meal-header {
-  border-bottom: 1px dashed var(--border);
-}
-
-body.theme-sole h1 {
-  letter-spacing: 0.3px;
-  color: var(--primary);
-}
-
-body.theme-ivan h1 {
-  color: var(--text);
-}
-
-/* Modo oscuro: pasos propios de cada tema (validados contra la tarjeta oscura) */
+/* Modo oscuro */
 body.dark.theme-sole {
-  --bg: #1c1619; --card: #2a2327; --primary: #de6f9a; --primary-soft: #3b2b33;
-  --accent: #8fcf9b; --text: #f3e6ec; --muted: #b89aa8; --danger: #ff7088; --border: #4a3842;
-  --shadow: none;
+  --bg: #19131a; --card: #261e25; --primary: #e57aa2; --primary-2: #f19bbb; --primary-soft: #3a2832;
+  --accent: #8fcf9b; --text: #f5e9ef; --muted: #bba0ad; --danger: #ff7a90; --danger-soft: #45252d;
+  --border: #3a2d36; --input: #30262e;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3); --sombra-boton: 0 6px 16px rgba(229, 122, 162, 0.22);
 }
 body.dark.theme-ivan {
-  --bg: #131a21; --card: #1e2630; --primary: #5aa2e8; --primary-soft: #22303e;
-  --accent: #4cc38a; --text: #e3edf5; --muted: #93a7b9; --danger: #ff6b6b; --border: #33424f;
-  --shadow: none;
+  --bg: #10161d; --card: #1b232d; --primary: #5fa6ec; --primary-2: #86bdf2; --primary-soft: #213245;
+  --accent: #4cc38a; --text: #e5eef6; --muted: #97abbd; --danger: #ff6b6b; --danger-soft: #43242a;
+  --border: #2a3643; --input: #232d39;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3); --sombra-boton: 0 6px 16px rgba(95, 166, 236, 0.22);
 }
-body.dark select, body.dark input { background: var(--card); color: var(--text); }
-body.dark .user-btn.active { background: var(--card); }
-body.dark .bar-bg { background: var(--border); }
-body.dark .item { border-bottom-color: var(--border); }
-body.dark .btn-del { background: rgba(255, 107, 107, 0.15); }
 body.dark .aviso-invalido { background: #3a2a12; color: #ffd8a8; border-color: #7a5520; }
 body.dark .toast { background: var(--primary-soft); color: var(--text); border: 1px solid var(--border); }
+body.dark .preview { color: var(--text); }
+body.dark button.btn-add { color: #10161d; }
+body.dark.theme-sole button.btn-add { color: #19131a; }

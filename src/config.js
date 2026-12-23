@@ -6,6 +6,7 @@ export const API_URL = 'https://script.google.com/macros/s/AKfycbxg9SHAvk6byU1KO
 export const USUARIOS = ['Sole', 'Ivan'];
 export const USUARIO_POR_DEFECTO = 'Sole';
 export const ORDEN_COMIDAS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena', 'Colación'];
+export const ICONO_COMIDA = { Desayuno: '☕', Almuerzo: '🥗', Merienda: '🧉', Cena: '🌙', 'Colación': '🍎' };
 
 // Chips sugeridos cuando todavía no hay alimentos usados 2 o más veces
 export const FAVORITOS = ['Mate cebado', 'Café con leche descremada', 'Huevo entero', 'Banana', 'Pan lactal integral'];

@@ -1,6 +1,6 @@
 // "Cargado hoy": registros del día agrupados por comida, con +1, borrar (con deshacer), editar,
 // guardar una comida como combo y copiar el resumen del día
-import { ORDEN_COMIDAS } from '../config.js';
+import { ICONO_COMIDA, ORDEN_COMIDAS } from '../config.js';
 import { estado, escuchar, emitir } from '../estado.js';
 import { delegar, mostrar, confirmarEnBoton } from '../lib/dom.js';
 import { esc, plural, leerNumero } from '../lib/texto.js';
@@ -9,7 +9,7 @@ import { filasDelDia, encolarAlta, borrarRegistro, deshacerBorrado } from '../se
 import { cargarDatos } from '../servicios/dia.js';
 
 const plantilla = () => `
-  <h2>Cargado hoy</h2>
+  <h2><span class="icono" aria-hidden="true">🍽️</span>Cargado hoy</h2>
   <div id="listaRegistros"><div class="loading">Cargando datos de la planilla...</div></div>
   <button type="button" class="btn-secondary" id="btnCopiar" data-accion="copiar">Copiar resumen de hoy</button>
 `;
@@ -68,7 +68,7 @@ export function montarCargadoHoy(raiz) {
       return `
         <div class="meal-group">
           <div class="meal-header">
-            <span class="meal-title">${esc(comida)}${combo}</span>
+            <span class="meal-nombre"><span class="meal-icono" aria-hidden="true">${ICONO_COMIDA[comida] || '🍴'}</span><span class="meal-title">${esc(comida)}${combo}</span></span>
             <span class="meal-sub">${totalKcal} kcal · P: ${totalProt}g${pct}</span>
           </div>
           ${items.map(itemHtml).join('')}

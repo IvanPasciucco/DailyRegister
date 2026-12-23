@@ -18,7 +18,7 @@ const avisoInvalido = (malos) => `<div class="aviso-invalido" style="margin-top:
   `Corregilo en "Tabla de Alimentos" (formato Número y decimales con coma, ej. 4,2).</div>`;
 
 const plantilla = () => `
-  <h2>Agregar alimento</h2>
+  <h2><span class="icono" aria-hidden="true">➕</span>Agregar alimento</h2>
   <label for="comida">Comida</label>
   <select id="comida">
     ${ORDEN_COMIDAS.map(c => `<option value="${c}">${c}</option>`).join('')}
