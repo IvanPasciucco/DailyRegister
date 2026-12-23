@@ -12,6 +12,13 @@ function mostrarHistorial(h, mensaje = '') {
   emitir('historial');
 }
 
+// Historial nuevo que devolvió el servidor después de cambiar un día pasado
+export function ponerHistorial(h) {
+  if (!h || !Array.isArray(h.dias)) return;
+  guardarJSON('hist_' + h.usuario, h);
+  if (h.usuario === estado.usuario) mostrarHistorial(h);
+}
+
 export function resetHistorial() {
   estado.historial = null;
   estado.historialPedido = null;

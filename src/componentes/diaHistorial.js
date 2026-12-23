@@ -6,6 +6,7 @@ import { esc, fmtNum, plural } from '../lib/texto.js';
 import { registrarUso } from '../servicios/alimentos.js';
 import { encolarAlta } from '../servicios/cola.js';
 import { itemsParaRepetir } from '../servicios/historial.js';
+import { fechaEditable, formPasadoHtml } from './pasado.js';
 
 const ordenComida = (c) => { const i = ORDEN_COMIDAS.indexOf(c); return i === -1 ? 99 : i; };
 
@@ -13,6 +14,7 @@ export function diaHtml(d, meta, { abierto = false } = {}) {
   const pct = meta.kcal > 0 ? Math.min((d.kcal / meta.kcal) * 100, 100) : 0;
   const over = meta.kcal > 0 && d.kcal > meta.kcal;
   const registros = d.registros || [];
+  const editable = fechaEditable(d.fecha);
 
   // Proteína por comida del día
   const porComida = {};
@@ -31,9 +33,13 @@ export function diaHtml(d, meta, { abierto = false } = {}) {
         ${copiable ? `<button type="button" class="btn-mini" data-accion="copiarComida" data-fecha="${esc(d.fecha)}" data-comida="${esc(comida)}">Copiar a hoy</button>` : ''}
       </div>
       ${items.map(r => `
-        <div class="hist-item">
-          <div>${esc(r.alimento)} <span class="texto-suave">(${esc(r.cantidad)})</span></div>
-          <div class="sub">${fmtNum(r.kcal)} kcal · P: ${fmtNum(r.proteinas)}g | C: ${fmtNum(r.carbos)}g | G: ${fmtNum(r.grasas)}g</div>
+        <div class="hist-item${editable && r.fila ? ' hist-editable' : ''}">
+          <div class="hist-item-info">
+            <div>${esc(r.alimento)} <span class="texto-suave">(${esc(r.cantidad)})</span></div>
+            <div class="sub">${fmtNum(r.kcal)} kcal · P: ${fmtNum(r.proteinas)}g | C: ${fmtNum(r.carbos)}g | G: ${fmtNum(r.grasas)}g</div>
+          </div>
+          ${editable && r.fila ? `<button type="button" class="btn-icono" data-accion="editarPasado" data-fecha="${esc(d.fecha)}" data-fila="${r.fila}" aria-label="Cambiar cantidad de ${esc(r.alimento)}">✎</button>
+          <button type="button" class="btn-icono" data-accion="borrarPasado" data-fecha="${esc(d.fecha)}" data-fila="${r.fila}" aria-label="Borrar ${esc(r.alimento)}">🗑</button>` : ''}
         </div>`).join('')}`;
   }).join('');
 
@@ -48,6 +54,7 @@ export function diaHtml(d, meta, { abierto = false } = {}) {
       </summary>
       ${reparto ? `<div class="hist-item"><div class="sub">Proteína por comida: ${reparto}</div></div>` : ''}
       ${grupos}
+      ${editable ? formPasadoHtml(d.fecha) : ''}
     </details>`;
 }
 

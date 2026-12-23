@@ -83,7 +83,7 @@ Clave de acceso (opcional): en el editor, Configuración del proyecto → Propie
 
 - **Tabla de Alimentos:** `Código de barras`, `Azúcares` y `Sodio (mg)` se crean solas al final del encabezado la primera vez que se guarda uno de esos datos. Si ya existen (con esos nombres), se usan.
 - **Pestañas de registro:** la hora de cada carga va en la columna **L**, solo si su encabezado (fila 11) está vacío o dice `Hora` y la columna no tiene otros datos. Si L ya se usa para otra cosa, la hora no se guarda y no se toca nada.
-- **Historial:** se suma la columna `Hora` (K).
+- **Historial:** se suma la columna `Hora` (K) y `Origen` (L). Los registros cargados o corregidos desde la app para un día pasado (hasta 62 días atrás) llevan `app` en Origen: el cierre diario no los toma como un día ya archivado. En Historial los valores son fijos (no fórmulas): al cargar se calculan con la Tabla de Alimentos y al cambiar la cantidad se escalan.
 
 ## Carga con Gemini (foto o descripción)
 

@@ -542,6 +542,38 @@ describe('app', () => {
     expect(t).toMatch(/pesos? más/);
   });
 
+  it('días pasados: agregar un alimento a un día cerrado, cambiar la cantidad y borrarlo', async () => {
+    const fecha = isoHace(2);
+    const dia = () => document.querySelector(`#tarjetaHistorial details[data-fecha="${fecha}"]`);
+    const items = () => [...dia().querySelectorAll('.hist-item')].map(x => x.textContent).join(' ');
+    const ultimo = () => b.posts[b.posts.length - 1].action;
+    tocar(dia().querySelector('[data-accion="abrirPasado"]'));
+    const form = dia().querySelector('.form-pasado');
+    expect(form.hidden).toBe(false);
+    cambiar(form.querySelector('.pasado-comida'), 'Cena');
+    const buscar = form.querySelector('.pasado-buscar');
+    buscar.value = 'banana';
+    buscar.dispatchEvent(new Event('input', { bubbles: true }));
+    tocar(form.querySelector('[data-accion="elegirPasado"]'));
+    expect(form.querySelector('.pasado-gramos').value).toBe('120');
+    tocar(form.querySelector('[data-accion="guardarPasado"]'));
+    for (let i = 0; i < 20 && !items().includes('Banana'); i++) await esperar(50);
+    expect(b.posts[b.posts.length - 1]).toMatchObject({ action: 'addPastEntry', fecha, comida: 'Cena', alimento: 'Banana', cantidad: 120 });
+    expect(items()).toContain('Banana');
+
+    respuestaPrompt = '60';
+    tocar(dia().querySelector('[data-accion="editarPasado"]'));
+    for (let i = 0; i < 20 && !items().includes('(60)'); i++) await esperar(50);
+    expect(b.posts[b.posts.length - 1]).toMatchObject({ action: 'updatePastEntry', cantidad: 60, esperado: { fecha, alimento: 'Banana' } });
+    expect(items()).toContain('(60)');
+
+    tocar(dia().querySelector('[data-accion="borrarPasado"]'));
+    for (let i = 0; i < 20 && ultimo() !== 'deletePastEntry'; i++) await esperar(50);
+    await esperar(20);
+    expect(ultimo()).toBe('deletePastEntry');
+    expect(items()).not.toContain('Banana');
+  });
+
   it('navegación: pestañas, botón ＋, cerrar con ✕ o atrás, y se cierra al cargar', async () => {
     const pestaña = (v) => $('barraNav').querySelector(`[data-vista="${v}"]`);
     const hojaAbierta = () => !$('hojaAgregar').hidden;

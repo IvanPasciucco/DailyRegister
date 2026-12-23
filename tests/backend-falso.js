@@ -95,6 +95,25 @@ export function crearBackend() {
         if (b.metasSonFormulas) return { ok: false, error: 'Las metas se calculan con fórmulas en la pestaña "Registro Sole": cambialas ahí.' };
         Object.assign(b.meta, p.metas);
         break;
+      case 'addPastEntry': {
+        let d = b.historial.find(x => x.fecha === p.fecha);
+        if (!d) { d = { fecha: p.fecha, kcal: 0, proteinas: 0, carbos: 0, grasas: 0, fibra: 0, registros: [] }; b.historial.push(d); b.historial.sort((x, y) => y.fecha.localeCompare(x.fecha)); }
+        const a = b.alimentos.find(x => x.nombre === p.alimento);
+        const f = p.cantidad / (a.porcionBase || 100);
+        const r = { fila: 1000 + b.posts.length, comida: p.comida, alimento: p.alimento, cantidad: p.cantidad, kcal: a.kcal * f, proteinas: a.proteinas * f, carbos: a.carbos * f, grasas: a.grasas * f, fibra: 0 };
+        d.registros.push(r);
+        d.kcal += r.kcal;
+        return { ok: true, data: { usuario: p.usuario, meta: b.meta, dias: b.historial } };
+      }
+      case 'updatePastEntry':
+      case 'deletePastEntry': {
+        const d = b.historial.find(x => x.fecha === p.esperado.fecha);
+        const i = d ? d.registros.findIndex(r => r.fila === p.fila && r.alimento === p.esperado.alimento) : -1;
+        if (i === -1) return { ok: false, error: 'Ese registro cambió. Actualizá la pantalla.' };
+        if (p.action === 'deletePastEntry') d.registros.splice(i, 1);
+        else d.registros[i].cantidad = p.cantidad;
+        return { ok: true, data: { usuario: p.usuario, meta: b.meta, dias: b.historial } };
+      }
       case 'analizarComida':
         // Gemini simulado: no escribe nada en la planilla
         return { ok: true, data: { modelo: 'falso', alimentos: [
