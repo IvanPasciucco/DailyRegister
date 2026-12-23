@@ -19,6 +19,8 @@ import { montarHistorial } from './componentes/historial.js';
 import { montarCalendario } from './componentes/calendario.js';
 import { montarPeso } from './componentes/peso.js';
 import { montarHojaEditar } from './componentes/hojaEditar.js';
+import { montarMas } from './componentes/mas.js';
+import { montarNavegacion } from './navegacion.js';
 
 let swRegistro = null;
 
@@ -77,7 +79,9 @@ export function iniciar() {
   montarHistorial($('tarjetaHistorial'));
   montarCalendario($('tarjetaCalendario'));
   montarPeso($('tarjetaPeso'));
+  montarMas($('tarjetaMas'));
   montarHojaEditar();
+  montarNavegacion();
 
   registrarServiceWorker();
   escucharEventosGlobales();

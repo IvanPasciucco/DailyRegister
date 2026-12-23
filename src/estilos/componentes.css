@@ -92,10 +92,10 @@ body.dark .fav-chip.combo { color: var(--bg); }
 .item.pendiente { opacity: 0.55; }
 .tag-pend { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .toast {
-  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: calc(100% - 28px); max-width: 472px;
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: calc(100% - 28px); max-width: 472px;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   background: var(--text); color: #fff; padding: 12px 14px; border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); font-size: 14px; font-weight: 600; z-index: 10;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); font-size: 14px; font-weight: 600; z-index: 25;
   animation: subir 0.25s ease both;
 }
 .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
