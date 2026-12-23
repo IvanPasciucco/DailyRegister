@@ -53,6 +53,7 @@ beforeAll(async () => {
 
 describe('app', () => {
   it('carga el día, el historial y el peso al abrir', () => {
+    expect($('pieVersion').textContent).toMatch(/^Versión \d{2}\/\d{2} \d{2}:\d{2} · /);
     expect(lista()).toHaveLength(3);
     expect($('mProt').textContent).toContain('/140g');
     expect(b.gets.some(g => g.includes('historial=30'))).toBe(true);

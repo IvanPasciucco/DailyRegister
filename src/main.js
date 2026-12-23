@@ -20,6 +20,12 @@ import { montarHojaEditar } from './componentes/hojaEditar.js';
 
 let swRegistro = null;
 
+// Al pie: cuándo se compiló la versión que está corriendo (para saber si el teléfono ya se actualizó)
+function mostrarVersion() {
+  const pie = document.getElementById('pieVersion');
+  if (pie) pie.textContent = 'Versión ' + __VERSION_APP__;
+}
+
 // Si con la app abierta se publica una versión nueva, se avisa con un cartel
 function registrarServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -61,6 +67,7 @@ function escucharEventosGlobales() {
 
 export function iniciar() {
   const $ = (id) => document.getElementById(id);
+  mostrarVersion();
   montarEncabezado($('encabezado'));
   montarResumen($('tarjetaResumen'));
   montarAgregar($('tarjetaAgregar'));
