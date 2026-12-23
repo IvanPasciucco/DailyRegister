@@ -6,6 +6,7 @@ import { delegar } from '../lib/dom.js';
 import { hoyISO, isoDe, isoHaceDias, fechaDeIso } from '../lib/fechas.js';
 import { esc, fmtNum, plural } from '../lib/texto.js';
 import { diaHtml, copiarComida } from './diaHistorial.js';
+import { accionesPasado, escucharBusquedaPasado, fechaEditable } from './pasado.js';
 
 const SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const MARCAS = { ok: '✓', parcial: '·', alto: '↑' };
@@ -73,7 +74,7 @@ export function montarCalendario(raiz) {
       const marca = MARCAS[tipo] || '';
       const titulo = d && tipo !== 'futuro' && tipo !== 'vacio' ? `${fmtNum(d.kcal)} kcal · P: ${fmtNum(d.proteinas)}g` : '';
       celdas += `<button type="button" class="cal-dia ${tipo}${iso === hoyIso ? ' hoy' : ''}${iso === elegido ? ' elegido' : ''}"
-        data-accion="dia" data-fecha="${iso}" ${tipo === 'futuro' || tipo === 'vacio' ? 'disabled' : ''} title="${titulo}">
+        data-accion="dia" data-fecha="${iso}" ${tipo === 'futuro' || (tipo === 'vacio' && !fechaEditable(iso)) ? 'disabled' : ''} title="${titulo}">
         <span class="cal-num">${dia}</span><span class="cal-marca" aria-hidden="true">${marca}</span></button>`;
     }
 
@@ -101,7 +102,8 @@ export function montarCalendario(raiz) {
   }
 
   function renderDetalle(meta, porFecha) {
-    const d = elegido && porFecha[elegido];
+    // Un día pasado sin registros se puede elegir para cargarle algo
+    const d = elegido && (porFecha[elegido] || (fechaEditable(elegido) ? { fecha: elegido, kcal: 0, proteinas: 0, carbos: 0, grasas: 0, registros: [] } : null));
     if (!d) { detalle.innerHTML = ''; return; }
     detalle.innerHTML = d.hoy
       ? '<div class="loading">Lo de hoy está en "Cargado hoy".</div>'
@@ -117,8 +119,10 @@ export function montarCalendario(raiz) {
       render();
     },
     dia: (el) => { elegido = elegido === el.dataset.fecha ? null : el.dataset.fecha; render(); },
-    copiarComida: (el) => copiarComida(el.dataset.fecha, el.dataset.comida)
+    copiarComida: (el) => copiarComida(el.dataset.fecha, el.dataset.comida),
+    ...accionesPasado
   });
+  escucharBusquedaPasado(raiz);
 
   escuchar('historial', render);
   escuchar('datos', render);

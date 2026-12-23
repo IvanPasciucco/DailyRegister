@@ -66,7 +66,10 @@ function accionesPost() {
     addFood: (u, b) => addFood(u, b.alimento),
     updateFood: (u, b) => updateFood(u, b.nombre, b.alimento),
     setGoals: (u, b) => setGoals(u, b.metas),
-    addWeight: (u, b) => addWeight(u, b.peso)
+    addWeight: (u, b) => addWeight(u, b.peso),
+    addPastEntry: (u, b) => addPastEntry(u, b.fecha, b.comida, b.alimento, b.cantidad),
+    updatePastEntry: (u, b) => updatePastEntry(u, b.fila, b.esperado, b.cantidad, b.comida),
+    deletePastEntry: (u, b) => deletePastEntry(u, b.fila, b.esperado)
   };
 }
 

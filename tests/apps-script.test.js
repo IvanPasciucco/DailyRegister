@@ -44,6 +44,17 @@ function crearHoja(nombre, opciones = {}) {
     },
     getDataRange() { return rango(hoja, 1, 1, hoja.getLastRow(), hoja.getLastColumn()); },
     setFrozenRows() {},
+    // Borra la fila y sube las de abajo
+    deleteRow(f) {
+      const nuevas = {};
+      Object.keys(celdas).forEach(k => {
+        const [ff, cc] = k.split(',').map(Number);
+        if (ff < f) nuevas[k] = celdas[k];
+        else if (ff > f) nuevas[(ff - 1) + ',' + cc] = celdas[k];
+      });
+      Object.keys(celdas).forEach(k => delete celdas[k]);
+      Object.assign(celdas, nuevas);
+    },
     getName() { return nombre; }
   };
   return hoja;
@@ -353,6 +364,50 @@ describe('apps script', () => {
     expect(post({ action: 'analizarComida', usuario: 'Sole' }).error).toContain('foto o una descripción');
     delete ctx.__props.GEMINI_MODELO;
     delete ctx.__props.GEMINI_API_KEY;
+  });
+
+  it('días pasados: cargar, corregir y borrar en Historial sin romper el cierre diario', () => {
+    const ayer = ctx.fechaArgentina(24);
+    const hace3 = ctx.fechaArgentina(72);
+    delete hojas.Historial;
+    expect(post({ action: 'addPastEntry', usuario: 'Sole', fecha: ctx.fechaArgentina(0), comida: 'Cena', alimento: 'Banana', cantidad: 120 }).error).toContain('pantalla principal');
+    expect(post({ action: 'addPastEntry', usuario: 'Sole', fecha: ctx.fechaArgentina(24 * 90), comida: 'Cena', alimento: 'Banana', cantidad: 120 }).error).toContain('62');
+    expect(post({ action: 'addPastEntry', usuario: 'Sole', fecha: hace3, comida: 'Cena', alimento: 'Nada', cantidad: 1 }).error).toContain('No se encontró');
+
+    let r = post({ action: 'addPastEntry', usuario: 'Sole', fecha: hace3, comida: 'Cena', alimento: 'Banana', cantidad: 240 });
+    let dia = r.data.dias.find(d => d.fecha === hace3);
+    expect(dia.registros).toHaveLength(1);
+    const reg = dia.registros[0];
+    expect(reg).toMatchObject({ comida: 'Cena', alimento: 'Banana', cantidad: 240 });
+    expect(reg.kcal).toBeCloseTo(214, 0);   // 2 porciones de 107
+    expect(hojas.Historial.get(1, 12)).toBe('Origen');
+
+    // Otro teléfono no puede corregir una fila que ya no es la que vio
+    expect(post({ action: 'updatePastEntry', usuario: 'Sole', fila: reg.fila, esperado: { fecha: hace3, alimento: 'Otra' }, cantidad: 60 }).error).toContain('cambió');
+    expect(post({ action: 'updatePastEntry', usuario: 'Ivan', fila: reg.fila, esperado: { fecha: hace3, alimento: 'Banana' }, cantidad: 60 }).error).toContain('cambió');
+    r = post({ action: 'updatePastEntry', usuario: 'Sole', fila: reg.fila, esperado: { fecha: hace3, alimento: 'Banana' }, cantidad: 120, comida: 'Merienda' });
+    dia = r.data.dias.find(d => d.fecha === hace3);
+    expect(dia.registros[0]).toMatchObject({ comida: 'Merienda', cantidad: 120 });
+    expect(dia.kcal).toBeCloseTo(107, 0);
+
+    // Una fila cargada desde la app para el día que va a cerrar no hace que el cierre se lo saltee
+    post({ action: 'addPastEntry', usuario: 'Sole', fecha: ayer, comida: 'Cena', alimento: 'Banana', cantidad: 120 });
+    const cierre = ctx.fechaArgentina(6);
+    const h = hojas.Historial;
+    const n = h.getLastRow() + 1;
+    [cierre, 'Sole', 'Cena', 'Banana', 120, 107, 1, 27, 0, 3, '', 'app'].forEach((v, i) => h.set(n, i + 1, v));
+    post({ action: 'addEntry', usuario: 'Sole', comida: 'Almuerzo', alimento: 'Huevo entero', cantidad: 50 });
+    ctx.archivarDia();
+    const filas = h.getRange(2, 1, h.getLastRow() - 1, 12).getValues();
+    expect(filas.some(f => f[0] === cierre && f[1] === 'Sole' && f[3] === 'Huevo entero' && f[11] !== 'app')).toBe(true);
+    // y no se archiva dos veces
+    const total = h.getLastRow();
+    ctx.archivarDia();
+    expect(h.getLastRow()).toBe(total);
+
+    r = post({ action: 'deletePastEntry', usuario: 'Sole', fila: reg.fila, esperado: { fecha: hace3, alimento: 'Banana' } });
+    expect(r.data.dias.find(d => d.fecha === hace3)).toBeUndefined();
+    expect(r.data.dias.find(d => d.fecha === ayer).registros.some(x => x.alimento === 'Banana')).toBe(true);
   });
 
   it('clave: opcional, y cuando existe se exige en GET y POST', () => {

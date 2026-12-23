@@ -8,6 +8,7 @@ import { ultimosDias } from '../servicios/historial.js';
 import { textoSemana } from '../servicios/semana.js';
 import { graficoBarras, mostrarDetalle } from './graficos.js';
 import { diaHtml, copiarComida } from './diaHistorial.js';
+import { accionesPasado, escucharBusquedaPasado } from './pasado.js';
 
 const plantilla = () => `
   <h2><span class="icono" aria-hidden="true">📊</span>Últimos 7 días</h2>
@@ -83,8 +84,10 @@ export function montarHistorial(raiz) {
   delegar(raiz, 'click', {
     detalle: mostrarDetalle,
     semana: compartirSemana,
-    copiarComida: (el) => copiarComida(el.dataset.fecha, el.dataset.comida)
+    copiarComida: (el) => copiarComida(el.dataset.fecha, el.dataset.comida),
+    ...accionesPasado
   });
+  escucharBusquedaPasado(raiz);
   escuchar('historial', () => { renderLista(); renderGraficos(); });
   // Con datos nuevos se redibuja la lista: los botones "Copiar a hoy" dependen de la Tabla de Alimentos
   escuchar('datos', () => { renderLista(); renderGraficos(); });

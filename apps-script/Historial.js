@@ -46,8 +46,9 @@ function archivarDia() {
   const fecha = fechaArgentina(HORAS_CORTE);
   const sh = getHistorialSheet();
   const ultima = sh.getLastRow();
-  const existentes = ultima > 1 ? sh.getRange(2, 1, ultima - 1, 2).getValues() : [];
-  const yaArchivado = (usuario) => existentes.some(r => fechaComoTexto(r[0]) === fecha && String(r[1]) === usuario);
+  const existentes = ultima > 1 ? sh.getRange(2, 1, ultima - 1, 12).getValues() : [];
+  // Las filas cargadas desde la app para un día pasado (Origen = "app") no cuentan como día ya archivado
+  const yaArchivado = (usuario) => existentes.some(r => fechaComoTexto(r[0]) === fecha && String(r[1]) === usuario && String(r[11]) !== 'app');
 
   const filas = [];
   Object.keys(SHEETS_POR_USUARIO).forEach(usuario => {
@@ -71,12 +72,13 @@ function getHistorial(usuario, dias) {
   if (!sh || sh.getLastRow() < 2) return { usuario: user, meta: meta, dias: [] };
 
   const porFecha = {};
-  sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues().forEach(v => {
+  sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues().forEach((v, i) => {
     const fecha = fechaComoTexto(v[0]);
     if (String(v[1]) !== user || fecha < desde) return;
     if (!porFecha[fecha]) porFecha[fecha] = { fecha: fecha, kcal: 0, proteinas: 0, carbos: 0, grasas: 0, fibra: 0, registros: [] };
     const d = porFecha[fecha];
     const r = {
+      fila: i + 2,   // para corregir o borrar el registro (días pasados)
       comida: String(v[2] || ''),
       alimento: String(v[3] || ''),
       cantidad: Number(v[4]) || 0,

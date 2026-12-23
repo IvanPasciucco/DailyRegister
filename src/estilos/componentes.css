@@ -353,3 +353,10 @@ label.btn-foto {
 .gasto-numero { font-size: 15px; color: var(--muted); }
 .gasto-numero b { font-size: 28px; color: var(--text); margin-right: 4px; }
 .ritmos { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+
+/* Días pasados */
+.hist-editable { display: flex; align-items: center; gap: 6px; }
+.hist-item-info { flex: 1; min-width: 0; }
+.btn-icono { border: none; background: var(--primary-soft); border-radius: 10px; width: 34px; height: 34px; flex: none; cursor: pointer; font-size: 14px; }
+.btn-pasado { margin-top: 10px; }
+.form-pasado { margin-top: 8px; }
