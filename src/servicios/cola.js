@@ -26,13 +26,13 @@ export function encolar(op) {
   procesarCola();
 }
 
-// Atajo para cargar un alimento en el día del usuario actual
-export function encolarAlta({ comida, alimento, cantidad, preview }) {
+// Atajo para cargar un alimento en el día de un usuario (por defecto, el actual)
+export function encolarAlta({ comida, alimento, cantidad, preview, usuario = estado.usuario }) {
   encolar({
     tipo: 'add',
-    usuario: estado.usuario,
-    descripcion: alimento,
-    payload: { action: 'addEntry', usuario: estado.usuario, comida, alimento, cantidad },
+    usuario,
+    descripcion: usuario === estado.usuario ? alimento : `${alimento} (para ${usuario})`,
+    payload: { action: 'addEntry', usuario, comida, alimento, cantidad },
     preview: { comida, alimento, ...preview }
   });
 }

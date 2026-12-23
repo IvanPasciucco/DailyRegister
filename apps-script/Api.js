@@ -1,7 +1,7 @@
 // API web: doGet para leer y doPost para escribir. Responde siempre { ok, data } o { ok: false, error }.
 //
 // GET  ?usuario=Sole                 → día actual (resumen, registros y Tabla de Alimentos)
-// GET  ?usuario=Sole&historial=30    → últimos N días archivados
+// GET  ?usuario=Sole&historial=62    → últimos N días archivados (hasta 120)
 // GET  ?usuario=Sole&peso=90         → pesos de los últimos N días
 // POST { action, usuario, clave, ... } con las acciones de ACCIONES_POST (abajo)
 
@@ -47,6 +47,7 @@ function accionesPost() {
     deleteEntry: (u, b) => deleteEntry(u, b.rowIndex),
     addManualDish: (u, b) => addManualDish(u, b.comida, b.nombrePlato, b.kcal, b.proteinas, b.carbos, b.grasas, b.fibra),
     addFood: (u, b) => addFood(u, b.alimento),
+    updateFood: (u, b) => updateFood(u, b.nombre, b.alimento),
     setGoals: (u, b) => setGoals(u, b.metas),
     addWeight: (u, b) => addWeight(u, b.peso)
   };

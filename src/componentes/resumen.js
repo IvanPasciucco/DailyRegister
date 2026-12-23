@@ -5,6 +5,8 @@ import { esc, fmtNum } from '../lib/texto.js';
 import { sugerenciasProteina } from '../servicios/alimentos.js';
 import { calcularRacha } from '../servicios/historial.js';
 import { escribirAhora } from '../servicios/dia.js';
+import { leerPerfiles, guardarPerfil, tipoDeHoy, marcarTipoDeHoy } from '../servicios/metas.js';
+import { TIPOS_DIA } from '../config.js';
 
 const MACROS = [
   { clave: 'proteinas', etiqueta: 'Proteínas', val: 'mProt', barra: 'bProt' },
@@ -54,10 +56,17 @@ const plantilla = () => `
         <div class="macro-bar"><div class="macro-fill" id="${m.barra}"></div></div>
       </div>`).join('')}
   </div>
+  <div class="tipo-dia" id="tipoDia"></div>
   <div class="sugerencia" id="sugerencia"></div>
 
   <button type="button" class="btn-link" data-accion="metas">Editar metas</button>
   <div id="panelMetas" class="panel" style="display:none;">
+    <label for="metaPerfil">Guardar como</label>
+    <select id="metaPerfil">
+      <option value="">Metas de hoy</option>
+      ${Object.entries(TIPOS_DIA).map(([k, t]) => `<option value="${k}">Metas de los días de ${t.split(' ')[1].toLowerCase()} (${t.split(' ')[0]})</option>`).join('')}
+    </select>
+    <div class="aviso-chico" id="avisoPerfil">Guardá metas de entreno y de descanso para cambiarlas con un toque.</div>
     <div class="grid-2">${CAMPOS_META.slice(0, 4).map(campoMeta).join('')}</div>
     ${campoMeta(CAMPOS_META[4]).replace(/^<div>|<\/div>$/g, '')}
     <button type="button" class="btn-add" id="btnMetas" data-accion="guardarMetas">Guardar metas</button>
@@ -119,30 +128,70 @@ export function montarResumen(raiz) {
       : '';
   }
 
+  function ponerCamposMeta(metas) {
+    CAMPOS_META.forEach(f => { $(f.id).value = Math.round(metas[f.clave]); });
+  }
+
   function abrirMetas() {
     const abrir = !visible(panelMetas);
     mostrar(panelMetas, abrir);
     if (abrir && estado.resumen) {
-      CAMPOS_META.forEach(f => { $(f.id).value = Math.round(estado.resumen.m[f.clave]); });
+      $('metaPerfil').value = tipoDeHoy();
+      ponerCamposMeta(estado.resumen.m);
     }
+  }
+
+  // Al elegir un tipo de día ya guardado, el formulario muestra sus metas
+  function cambiarPerfil() {
+    const perfil = leerPerfiles()[$('metaPerfil').value];
+    if (perfil) ponerCamposMeta(perfil);
   }
 
   async function guardarMetas(btn) {
     const metas = {};
     CAMPOS_META.forEach(f => { metas[f.clave] = Number($(f.id).value); });
     if (Object.values(metas).some(v => !(v > 0))) return alert('Todas las metas tienen que ser números mayores a 0.');
+    const tipo = $('metaPerfil').value;
+    if (tipo) {
+      guardarPerfil(tipo, metas);
+      marcarTipoDeHoy(tipo);
+    }
     const ok = await conBotonOcupado(btn, 'Guardando...', () => escribirAhora({ action: 'setGoals', metas }));
     if (ok) mostrar(panelMetas, false);
+    renderTipoDia();
+  }
+
+  // Botones de tipo de día: aparecen los que tienen metas guardadas
+  function renderTipoDia() {
+    const perfiles = leerPerfiles();
+    const tipos = Object.keys(TIPOS_DIA).filter(k => perfiles[k]);
+    const hoy = tipoDeHoy();
+    $('tipoDia').innerHTML = tipos.length
+      ? `<span class="texto-suave texto-chico">Hoy es día de</span>` + tipos.map(k => `
+          <button type="button" class="chip-tipo${k === hoy ? ' active' : ''}" data-accion="tipoDia" data-tipo="${k}" aria-pressed="${k === hoy}">${TIPOS_DIA[k]}</button>`).join('')
+      : '';
+  }
+
+  async function elegirTipoDia(btn) {
+    const tipo = btn.dataset.tipo;
+    const metas = leerPerfiles()[tipo];
+    if (!metas || tipo === tipoDeHoy()) return;
+    const ok = await conBotonOcupado(btn, 'Aplicando...', () => escribirAhora({ action: 'setGoals', metas }));
+    if (ok) marcarTipoDeHoy(tipo);
+    renderTipoDia();
   }
 
   delegar(raiz, 'click', {
     metas: abrirMetas,
     guardarMetas,
+    tipoDia: elegirTipoDia,
     sugerencia: (el) => emitir('elegir-alimento', { nombre: el.dataset.nombre, modo: el.dataset.modo, valor: el.dataset.valor, desplazar: true })
   });
 
-  escuchar('datos', render);
+  escuchar('datos', () => { render(); renderTipoDia(); });
+  escuchar('dia-nuevo', renderTipoDia);
+  $('metaPerfil').addEventListener('change', cambiarPerfil);
   escuchar('historial', renderRacha);
   escuchar('preferencias', renderSugerencias);
-  escuchar('usuario', () => mostrar(panelMetas, false));
+  escuchar('usuario', () => { mostrar(panelMetas, false); renderTipoDia(); });
 }

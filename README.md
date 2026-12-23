@@ -73,5 +73,8 @@ npm run gas:deploy   # sube y publica una versión nueva en la misma URL de la A
 Funciones para ejecutar a mano desde el editor:
 
 - `instalarDisparador`: crea el cierre diario a las 00 (hora Argentina), que archiva el día en "Historial" y limpia las pestañas de registro.
+- `instalarRecordatorio`: crea el recordatorio por mail de las 22 (hora Argentina). Le llega a cada usuario si no cargó la cena o le falta proteína; si el día está completo, no se manda nada. Los mails se configuran en Propiedades del script: `EMAIL_SOLE` y `EMAIL_IVAN` (si falta uno, a ese usuario no se le envía). La primera vez Google pide permiso para enviar mails.
+
+Si un cambio del script usa un permiso nuevo de Google (por ejemplo, enviar mails), el orden es: `npm run gas:push`, ejecutar desde el editor la función que lo usa y aceptar el permiso, y recién después `npm run gas:deploy`. Así la API publicada no queda esperando una autorización.
 
 Clave de acceso (opcional): en el editor, Configuración del proyecto → Propiedades del script → `CLAVE_APP`. Si existe, la app la pide una vez por teléfono.

@@ -16,6 +16,7 @@ import { montarResumen } from './componentes/resumen.js';
 import { montarAgregar } from './componentes/agregar.js';
 import { montarCargadoHoy } from './componentes/cargadoHoy.js';
 import { montarHistorial } from './componentes/historial.js';
+import { montarCalendario } from './componentes/calendario.js';
 import { montarPeso } from './componentes/peso.js';
 import { montarHojaEditar } from './componentes/hojaEditar.js';
 
@@ -74,6 +75,7 @@ export function iniciar() {
   montarAgregar($('tarjetaAgregar'));
   montarCargadoHoy($('tarjetaCargado'));
   montarHistorial($('tarjetaHistorial'));
+  montarCalendario($('tarjetaCalendario'));
   montarPeso($('tarjetaPeso'));
   montarHojaEditar();
 

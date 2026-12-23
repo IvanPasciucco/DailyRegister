@@ -1,7 +1,9 @@
-// Alimento nuevo en la Tabla de Alimentos, a mano o desde el código de barras (Open Food Facts)
+// Alimento nuevo en la Tabla de Alimentos (a mano o desde el código de barras con Open Food Facts)
+// y corrección de los datos de uno existente (el nombre no se cambia: lo usan los registros y el historial)
 import { estado, escuchar, emitir } from '../estado.js';
 import { delegar, mostrar, visible, conBotonOcupado, desplazarA } from '../lib/dom.js';
 import { esc, fmtNum, normalizarTexto } from '../lib/texto.js';
+import { buscarPorNombre, camposInvalidos } from '../servicios/alimentos.js';
 import { escribirAhora } from '../servicios/dia.js';
 import { codigoValido, buscarProducto } from '../servicios/openfoodfacts.js';
 import { abrirEscaner } from './escaner.js';
@@ -16,7 +18,8 @@ const campo = (id, etiqueta, tipo, extra = '') =>
 const plantilla = () => `
   <button type="button" class="btn-toggle" data-accion="abrir">+ Agregar alimento nuevo a la tabla</button>
   <div id="panelAlimento" class="panel" style="display:none;">
-    <button type="button" class="btn-secondary" style="margin-top:0;" data-accion="escanear">📷 Escanear código de barras</button>
+    <div class="panel-titulo" id="tituloAlimento">Alimento nuevo</div>
+    <button type="button" class="btn-secondary" id="btnEscanear" data-accion="escanear">📷 Escanear código de barras</button>
     <div id="avisoEscaneo" class="aviso-chico" style="display:none;"></div>
     <label for="aNombre">Nombre</label>
     <input type="text" id="aNombre" placeholder="Ej: Yogur griego natural">
@@ -46,9 +49,41 @@ export function montarAlimentoNuevo(raiz) {
   const panel = raiz.querySelector('#panelAlimento');
   const aviso = raiz.querySelector('#avisoEscaneo');
   const input = (id) => raiz.querySelector('#' + id);
+  let editando = '';   // nombre del alimento que se corrige ('' = alimento nuevo)
+
+  function ponerModo(nombreEditado) {
+    editando = nombreEditado;
+    input('tituloAlimento').textContent = editando ? 'Corregir alimento' : 'Alimento nuevo';
+    input('aNombre').readOnly = !!editando;
+    mostrar(input('btnEscanear'), !editando);
+    input('btnAlimento').textContent = editando ? 'Guardar cambios' : 'Guardar en la tabla';
+  }
+
+  // Abre el formulario con los datos actuales del alimento (los inválidos quedan vacíos para completar)
+  function abrirEdicion(nombre) {
+    const a = buscarPorNombre(nombre);
+    if (!a) return;
+    limpiar();
+    ponerModo(a.nombre);
+    Object.entries(TEXTOS).forEach(([id, k]) => { input(id).value = a[k] || ''; });
+    const malos = new Set(camposInvalidos(a));
+    const etiqueta = { porcionBase: 'porción', kcal: 'calorías', proteinas: 'proteínas', carbos: 'carbos', grasas: 'grasas', fibra: 'fibra' };
+    Object.entries(NUMEROS).forEach(([id, k]) => {
+      const v = Number(a[k]);
+      input(id).value = malos.has(etiqueta[k]) || !isFinite(v) ? '' : (v || (k === 'porcionBase' ? 100 : 0));
+    });
+    mostrar(panel, true);
+    desplazarA(panel);
+  }
 
   function abrir(nombre) {
-    if (typeof nombre === 'string' && nombre.trim()) {
+    const conNombre = typeof nombre === 'string' && nombre.trim();
+    if (editando) {
+      // Venía corrigiendo otro alimento: se abre vacío para uno nuevo
+      limpiar();
+      if (!conNombre) return mostrar(panel, true);
+    }
+    if (conNombre) {
       mostrar(panel, true);
       input('aNombre').value = nombre.trim();
       desplazarA(panel);
@@ -61,6 +96,7 @@ export function montarAlimentoNuevo(raiz) {
     raiz.querySelectorAll('#panelAlimento input').forEach(i => { i.value = ''; });
     input('aPorcion').value = '100';
     mostrar(aviso, false);
+    ponerModo('');
   }
 
   // Estados y categorías existentes como sugerencias
@@ -85,7 +121,7 @@ export function montarAlimentoNuevo(raiz) {
   async function guardar(btn) {
     const alimento = leerFormulario();
     if (!alimento.nombre) return alert('Ingresá el nombre del alimento.');
-    if (estado.alimentos.some(a => normalizarTexto(a.nombre) === normalizarTexto(alimento.nombre))) {
+    if (!editando && estado.alimentos.some(a => normalizarTexto(a.nombre) === normalizarTexto(alimento.nombre))) {
       return alert(`Ya existe "${alimento.nombre}" en la tabla.`);
     }
     if (!(alimento.porcionBase > 0)) return alert('La porción tiene que ser mayor a 0.');
@@ -101,11 +137,13 @@ export function montarAlimentoNuevo(raiz) {
     if (estimadas > 0 && Math.abs(estimadas - alimento.kcal) / alimento.kcal > 0.35 &&
         !confirm(`Las calorías (${fmtNum(alimento.kcal)}) no coinciden con los macros (≈${fmtNum(estimadas)} kcal). ¿Guardar igual?`)) return;
 
-    const ok = await conBotonOcupado(btn, 'Guardando...', () => escribirAhora({ action: 'addFood', alimento }));
+    const nombre = editando;
+    const payload = nombre ? { action: 'updateFood', nombre, alimento } : { action: 'addFood', alimento };
+    const ok = await conBotonOcupado(btn, 'Guardando...', () => escribirAhora(payload));
     if (!ok) return;
     limpiar();
     mostrar(panel, false);
-    emitir('elegir-alimento', { nombre: alimento.nombre, defecto: true });
+    emitir('elegir-alimento', nombre ? { nombre } : { nombre: alimento.nombre, defecto: true });
   }
 
   // ---------- Código de barras ----------
@@ -137,4 +175,5 @@ export function montarAlimentoNuevo(raiz) {
   delegar(raiz, 'click', { abrir, guardar, escanear });
   escuchar('datos', actualizarSugerencias);
   escuchar('abrir-alimento-nuevo', abrir);
+  escuchar('editar-alimento', abrirEdicion);
 }

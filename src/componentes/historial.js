@@ -1,12 +1,13 @@
 // "Últimos 7 días": gráficos de calorías y proteínas, lista de días con detalle y resumen semanal para compartir
-import { DIAS_HISTORIAL, ORDEN_COMIDAS } from '../config.js';
+import { DIAS_HISTORIAL } from '../config.js';
 import { estado, escuchar, historialDelUsuario } from '../estado.js';
 import { delegar, mostrar, confirmarEnBoton } from '../lib/dom.js';
-import { fechaLarga, isoHaceDias } from '../lib/fechas.js';
+import { isoHaceDias } from '../lib/fechas.js';
 import { esc, fmtNum, plural } from '../lib/texto.js';
 import { ultimosDias } from '../servicios/historial.js';
 import { textoSemana } from '../servicios/semana.js';
 import { graficoBarras, mostrarDetalle } from './graficos.js';
+import { diaHtml, copiarComida } from './diaHistorial.js';
 
 const plantilla = () => `
   <h2><span class="icono" aria-hidden="true">📊</span>Últimos 7 días</h2>
@@ -14,32 +15,6 @@ const plantilla = () => `
   <div id="historial"><div class="loading">Cargando historial...</div></div>
   <button type="button" class="btn-secondary" id="btnSemana" data-accion="semana" style="display:none;">Compartir resumen de la semana</button>
 `;
-
-function diaHtml(d, meta) {
-  const pct = meta.kcal > 0 ? Math.min((d.kcal / meta.kcal) * 100, 100) : 0;
-  const over = meta.kcal > 0 && d.kcal > meta.kcal;
-  // Proteína por comida del día
-  const porComida = {};
-  (d.registros || []).forEach(r => { porComida[r.comida] = (porComida[r.comida] || 0) + (Number(r.proteinas) || 0); });
-  const reparto = ORDEN_COMIDAS.filter(c => porComida[c] > 0).map(c => `${esc(c)} ${fmtNum(porComida[c])}g`).join(' · ');
-  const items = (d.registros || []).map(r => `
-    <div class="hist-item">
-      <div><b>${esc(r.comida)}</b> · ${esc(r.alimento)} <span class="texto-suave">(${esc(r.cantidad)})</span></div>
-      <div class="sub">${fmtNum(r.kcal)} kcal · P: ${fmtNum(r.proteinas)}g | C: ${fmtNum(r.carbos)}g | G: ${fmtNum(r.grasas)}g</div>
-    </div>`).join('');
-  return `
-    <details class="hist-dia">
-      <summary>
-        <div class="hist-fila">
-          <span class="hist-fecha">${esc(fechaLarga(d.fecha))}</span>
-          <span class="hist-kcal"><b>${fmtNum(d.kcal)}</b> kcal · P: ${fmtNum(d.proteinas)}g · C: ${fmtNum(d.carbos)}g · G: ${fmtNum(d.grasas)}g</span>
-        </div>
-        <div class="macro-bar"><div class="macro-fill${over ? ' over' : ''}" style="width:${pct}%;"></div></div>
-      </summary>
-      ${reparto ? `<div class="hist-item"><div class="sub">Proteína por comida: ${reparto}</div></div>` : ''}
-      ${items}
-    </details>`;
-}
 
 export function montarHistorial(raiz) {
   raiz.innerHTML = plantilla();
@@ -60,10 +35,12 @@ export function montarHistorial(raiz) {
       return;
     }
     const meta = h.meta || {};
+    // Al redibujar se mantienen abiertos los días que estaban abiertos
+    const abiertos = new Set([...cont.querySelectorAll('details[open]')].map(x => x.dataset.fecha));
     const prom = (k) => ultimos.reduce((s, d) => s + (Number(d[k]) || 0), 0) / ultimos.length;
     cont.innerHTML = `<div class="hist-prom">Promedio de ${plural(ultimos.length, 'día', 'días')}: ` +
       `<b>${fmtNum(prom('kcal'))}</b> / ${fmtNum(meta.kcal)} kcal · P: <b>${fmtNum(prom('proteinas'))}</b>/${fmtNum(meta.proteinas)}g</div>` +
-      ultimos.map(d => diaHtml(d, meta)).join('');
+      ultimos.map(d => diaHtml(d, meta, { abierto: abiertos.has(d.fecha) })).join('');
   }
 
   // Últimos 7 días con hoy (del resumen en curso); solo si hay al menos un día guardado
@@ -103,7 +80,12 @@ export function montarHistorial(raiz) {
     }
   }
 
-  delegar(raiz, 'click', { detalle: mostrarDetalle, semana: compartirSemana });
+  delegar(raiz, 'click', {
+    detalle: mostrarDetalle,
+    semana: compartirSemana,
+    copiarComida: (el) => copiarComida(el.dataset.fecha, el.dataset.comida)
+  });
   escuchar('historial', () => { renderLista(); renderGraficos(); });
-  escuchar('datos', renderGraficos);
+  // Con datos nuevos se redibuja la lista: los botones "Copiar a hoy" dependen de la Tabla de Alimentos
+  escuchar('datos', () => { renderLista(); renderGraficos(); });
 }

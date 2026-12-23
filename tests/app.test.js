@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { crearBackend } from './backend-falso.js';
+import { crearBackend, isoHace } from './backend-falso.js';
 
 const b = crearBackend();
 const $ = (id) => document.getElementById(id);
@@ -56,7 +56,7 @@ describe('app', () => {
     expect($('pieVersion').textContent).toMatch(/^Versión \d{2}\/\d{2} \d{2}:\d{2} · /);
     expect(lista()).toHaveLength(3);
     expect($('mProt').textContent).toContain('/140g');
-    expect(b.gets.some(g => g.includes('historial=30'))).toBe(true);
+    expect(b.gets.some(g => g.includes('historial=62'))).toBe(true);
     expect(b.gets.some(g => g.includes('peso=90'))).toBe(true);
     expect(elegido()).toBe('');
   });
@@ -73,7 +73,7 @@ describe('app', () => {
     expect(elegido()).toBe('Arroz blanco');
     expect($('buscador').value).toBe('');
 
-    tocar($('seleccion').querySelector('button'));
+    tocar($('seleccion').querySelector('[data-accion="quitar"]'));
     expect(elegido()).toBe('');
     expect($('seleccion').classList.contains('vacia')).toBe(true);
 
@@ -331,6 +331,133 @@ describe('app', () => {
     await esperar(20);
     expect(alertas.some(a => a.includes('entre 8 y 14'))).toBe(true);
     tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+  });
+
+  it('corregir un alimento inválido desde la app (sin cambiarle el nombre)', async () => {
+    buscar('cortado');
+    tocar(document.querySelector('#resultados .resultado[data-nombre="Café cortado"]'));
+    tocar($('previewBox').querySelector('[data-accion="corregir"]'));
+    expect($('panelAlimento').style.display).not.toBe('none');
+    expect($('tituloAlimento').textContent).toBe('Corregir alimento');
+    expect($('aNombre').value).toBe('Café cortado');
+    expect($('aNombre').readOnly).toBe(true);
+    expect($('aProt').value).toBe('');
+    expect($('aKcal').value).toBe('48');
+    escribir($('aProt'), '3');
+    escribir($('aCarb'), '5');
+    const n = b.posts.length;
+    tocar($('btnAlimento'));
+    await esperar();
+    expect(b.posts.slice(n)).toEqual([expect.objectContaining({
+      action: 'updateFood', nombre: 'Café cortado',
+      alimento: expect.objectContaining({ proteinas: 3, carbos: 5, kcal: 48, porcionBase: 250 })
+    })]);
+    expect($('panelAlimento').style.display).toBe('none');
+    expect(elegido()).toBe('Café cortado');
+    expect($('previewBox').textContent).not.toContain('mal cargado');
+    // El botón de abajo vuelve a abrir el formulario de alimento nuevo
+    tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+    expect($('tituloAlimento').textContent).toBe('Alimento nuevo');
+    expect($('aNombre').readOnly).toBe(false);
+    tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+  });
+
+  it('cargar un alimento para los dos usuarios a la vez', async () => {
+    expect($('nombreOtro').textContent).toBe('Iván');
+    buscar('banana');
+    tocar(document.querySelector('#resultados .resultado[data-nombre="Banana"]'));
+    escribir($('cantidad'), porUnidad() ? '1' : '120');
+    $('paraAmbos').checked = true;
+    const n = b.posts.length;
+    tocar($('btnAdd'));
+    await esperar(300);
+    const altas = b.posts.slice(n).filter(p => p.action === 'addEntry');
+    expect(altas.map(p => p.usuario)).toEqual(['Sole', 'Ivan']);
+    expect(altas[0].cantidad).toBe(altas[1].cantidad);
+    expect($('paraAmbos').checked).toBe(false);
+  });
+
+  it('receta casera: suma ingredientes y la guarda por porción', async () => {
+    tocar(enZona('zonaReceta', 'abrir'));
+    escribir($('rNombre'), 'Budín de banana');
+    escribir($('rBuscar'), 'banana');
+    tocar($('rResultados').querySelector('[data-nombre="Banana"]'));
+    escribir($('rBuscar'), 'huevo');
+    tocar($('rResultados').querySelector('[data-nombre="Huevo entero"]'));
+    escribir(document.querySelectorAll('.ingrediente-gramos')[1], '100');
+    escribir($('rPorciones'), '2');
+    expect($('rTotal').textContent).toContain('220 g');
+    expect($('rTotal').textContent).toContain('399 kcal');
+    const n = b.posts.length;
+    tocar($('btnReceta'));
+    await esperar();
+    expect(b.posts.slice(n)[0]).toMatchObject({
+      action: 'addFood',
+      alimento: { nombre: 'Budín de banana', estado: 'Receta casera', porcionBase: 110, kcal: 199.5, proteinas: 13.5, carbos: 12.5, grasas: 11 }
+    });
+    expect($('panelReceta').style.display).toBe('none');
+    expect(elegido()).toBe('Budín de banana');
+    expect(porUnidad()).toBe(true);
+  });
+
+  it('copiar a hoy una comida de otro día', async () => {
+    const merienda = $('historial').querySelector('[data-accion="copiarComida"][data-comida="Merienda"]');
+    expect(merienda).toBeTruthy();
+    // La cena tiene un alimento que ya no está en la tabla: no se ofrece copiarla
+    expect($('historial').querySelector('[data-accion="copiarComida"][data-comida="Cena"]')).toBeNull();
+    const n = b.posts.length;
+    tocar(merienda);
+    await esperar(300);
+    expect(confirmes[confirmes.length - 1]).toContain('Merienda');
+    expect(b.posts.slice(n).map(p => [p.action, p.alimento, p.comida])).toEqual([['addEntry', 'Banana', 'Merienda']]);
+  });
+
+  it('calendario: marca cada día y muestra su detalle', () => {
+    const cal = $('calendario');
+    const celda = (n) => cal.querySelector(`[data-fecha="${isoHace(n)}"]`);
+    if (!celda(3)) tocar(cal.querySelector('[data-accion="mes"][data-delta="-1"]'));
+    expect(celda(1).classList.contains('ok')).toBe(true);       // proteína cumplida
+    expect(celda(2).classList.contains('parcial')).toBe(true);
+    expect(celda(3).classList.contains('alto')).toBe(true);     // más de 10% sobre las calorías
+    expect(celda(3).textContent).toContain('↑');
+    tocar(celda(1));
+    expect($('calDetalle').textContent).toContain('Pizza <script>');
+    expect($('calDetalle').querySelector('details').open).toBe(true);
+    tocar(celda(1));
+    expect($('calDetalle').textContent).toBe('');
+    const mesActual = cal.querySelector('.cal-mes').textContent;
+    expect(cal.querySelector('[data-accion="mes"][data-delta="1"]').disabled).toBe(cal.querySelector('.cal-dia.hoy') !== null);
+    tocar(cal.querySelector('[data-accion="mes"][data-delta="-1"]'));
+    expect(cal.querySelector('.cal-mes').textContent).not.toBe(mesActual);
+  });
+
+  it('metas por tipo de día: se guardan y se cambian con un toque', async () => {
+    tocar(enZona('tarjetaResumen', 'metas'));
+    cambiar($('metaPerfil'), 'entreno');
+    $('metaProt').value = '170';
+    tocar($('btnMetas'));
+    await esperar();
+    expect(b.meta.proteinas).toBe(170);
+    let chips = [...$('tipoDia').querySelectorAll('.chip-tipo')];
+    expect(chips.map(c => c.textContent.trim())).toEqual(['🏋️ Entreno']);
+    expect(chips[0].classList.contains('active')).toBe(true);
+
+    tocar(enZona('tarjetaResumen', 'metas'));
+    cambiar($('metaPerfil'), 'descanso');
+    $('metaProt').value = '130';
+    tocar($('btnMetas'));
+    await esperar();
+    expect(b.meta.proteinas).toBe(130);
+
+    tocar($('tipoDia').querySelector('[data-tipo="entreno"]'));
+    await esperar();
+    expect(b.meta.proteinas).toBe(170);
+    expect($('tipoDia').querySelector('[data-tipo="entreno"]').classList.contains('active')).toBe(true);
+
+    tocar(enZona('tarjetaResumen', 'metas'));
+    cambiar($('metaPerfil'), 'descanso');
+    expect($('metaProt').value).toBe('130');
+    tocar(enZona('tarjetaResumen', 'metas'));
   });
 
   it('modo oscuro: alterna, lo recuerda y cambia el color de la barra', () => {
