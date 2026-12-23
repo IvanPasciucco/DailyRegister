@@ -54,7 +54,7 @@ function archivarDia() {
   Object.keys(SHEETS_POR_USUARIO).forEach(usuario => {
     if (yaArchivado(usuario)) return;
     leerRegistros(getSheetForUser(usuario)).forEach(r => {
-      filas.push([fecha, usuario, r.comida, r.alimento, r.cantidad, r.kcal, r.proteinas, r.carbos, r.grasas, r.fibra, r.hora || '']);
+      filas.push([fecha, usuario, textoSeguro(r.comida, 30), textoSeguro(r.alimento), r.cantidad, r.kcal, r.proteinas, r.carbos, r.grasas, r.fibra, r.hora || '']);
     });
   });
 

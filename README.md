@@ -79,7 +79,13 @@ Funciones para ejecutar a mano desde el editor:
 
 Si un cambio del script usa un permiso nuevo de Google (por ejemplo, enviar mails), el orden es: `npm run gas:push`, ejecutar desde el editor la función que lo usa y aceptar el permiso, y recién después `npm run gas:deploy`. Así la API publicada no queda esperando una autorización.
 
-Clave de acceso (opcional): en el editor, Configuración del proyecto → Propiedades del script → `CLAVE_APP`. Si existe, la app la pide una vez por teléfono.
+Clave de acceso (**obligatoria**): en el editor, Configuración del proyecto → Propiedades del script → `CLAVE_APP`. La app la pide una vez por teléfono. Como la URL de la API está en este repo público, sin `CLAVE_APP` la API no responde a nada.
+
+Seguridad básica:
+- Todo texto que llega a la planilla pasa por `textoSeguro` (Util.js): si empieza con `=`, `+`, `-` o `@` se guarda como texto y no como fórmula. Lo mismo en los CSV de la copia de seguridad.
+- Cantidades y macros se validan en el script (números entre 0 y 10.000, nombres de hasta 100 caracteres).
+- La página tiene Content-Security-Policy: solo ejecuta sus propios scripts y solo se conecta a la API (Apps Script), a Open Food Facts y a sí misma.
+- Las claves (`CLAVE_APP`, `GEMINI_API_KEY`) están solo en las propiedades del script, nunca en el código.
 
 ## Columnas que agrega el Apps Script
 

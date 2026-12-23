@@ -76,8 +76,8 @@ function escribirHora(shReg, fila, hora) {
 }
 
 function escribirRegistro(shReg, fila, comida, alimento, cantidad) {
-  shReg.getRange(fila, COL_COMIDA).setValue(comida);
-  shReg.getRange(fila, COL_ALIMENTO).setValue(alimento);
+  shReg.getRange(fila, COL_COMIDA).setValue(textoSeguro(comida || 'Otros', 30));
+  shReg.getRange(fila, COL_ALIMENTO).setValue(textoSeguro(alimento));
   shReg.getRange(fila, COL_CANTIDAD).setValue(cantidad);
 }
 
@@ -89,9 +89,11 @@ function filaDeRegistro(rowIndex) {
 }
 
 function addEntry(usuario, comida, alimento, cantidad, hora) {
+  if (!String(alimento || '').trim()) throw new Error('Falta el alimento.');
+  const cant = numeroEnRango(cantidad, 0.01, 10000, 'cantidad');
   const shReg = getSheetForUser(usuario);
   const fila = primeraFilaVacia(shReg, 30);
-  escribirRegistro(shReg, fila, comida, alimento, Number(cantidad));
+  escribirRegistro(shReg, fila, comida, alimento, cant);
   escribirHora(shReg, fila, hora);
   SpreadsheetApp.flush();
   return getData(usuario, { alimentos: false });
@@ -102,8 +104,8 @@ function addEntry(usuario, comida, alimento, cantidad, hora) {
 function updateEntry(usuario, rowIndex, cantidad, comida) {
   const fila = filaDeRegistro(rowIndex);
   const n = Number(cantidad);
-  if (!(n > 0)) throw new Error('La cantidad tiene que ser mayor a 0.');
-  const nuevaComida = comida == null ? '' : String(comida).trim();
+  if (!(n > 0) || n > 10000) throw new Error('La cantidad tiene que ser mayor a 0.');
+  const nuevaComida = comida == null ? '' : textoSeguro(comida, 30);
 
   const shReg = getSheetForUser(usuario);
   if (String(shReg.getRange(fila, COL_ALIMENTO).getValue()).trim() === '') {
@@ -127,10 +129,12 @@ function deleteEntry(usuario, rowIndex) {
 
 // Plato completo cargado a mano: se agrega a la Tabla de Alimentos (si no existe) y se registra como 1 porción
 function addManualDish(usuario, comida, nombrePlato, kcal, proteinas, carbos, grasas, fibra, hora) {
-  const nombre = String(nombrePlato || '').trim();
+  const nombre = String(nombrePlato || '').trim().slice(0, 100);
   if (!nombre) throw new Error('Ingresá un nombre para el plato.');
+  const m = [kcal, proteinas, carbos, grasas, fibra].map((v, i) =>
+    numeroEnRango(v == null || v === '' ? 0 : v, 0, 10000, MACROS[i]));
   const shReg = getSheetForUser(usuario);
-  agregarPlatoATabla(nombre, kcal, proteinas, carbos, grasas, fibra);
+  agregarPlatoATabla(nombre, m[0], m[1], m[2], m[3], m[4]);
   const fila = primeraFilaVacia(shReg, 50);
   escribirRegistro(shReg, fila, comida, nombre, 1);
   escribirHora(shReg, fila, hora);

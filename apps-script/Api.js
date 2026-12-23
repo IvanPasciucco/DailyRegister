@@ -81,7 +81,9 @@ function jsonResponse(obj) {
 
 // Clave de acceso: se guarda en Configuración del proyecto → Propiedades del script → CLAVE_APP
 // (no en el código, que es público). Si la propiedad no existe, la app funciona sin clave.
+// La URL de la API está en el repo público: sin CLAVE_APP configurada no se responde nada (no queda abierta)
 function verificarClave(clave) {
   const esperada = PropertiesService.getScriptProperties().getProperty('CLAVE_APP');
-  if (esperada && String(clave || '') !== esperada) throw new Error('CLAVE_INVALIDA');
+  if (!esperada) throw new Error('Falta configurar CLAVE_APP en las propiedades del script.');
+  if (String(clave || '') !== esperada) throw new Error('CLAVE_INVALIDA');
 }

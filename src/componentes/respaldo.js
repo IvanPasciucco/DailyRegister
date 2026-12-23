@@ -8,7 +8,9 @@ import { apiGetHistorial, apiGetPesos } from '../servicios/api.js';
 
 const celda = (v) => {
   if (typeof v === 'number') return String(Math.round(v * 100) / 100).replace('.', ',');
-  const s = String(v ?? '');
+  // Un texto que empieza con = + - @ se ejecutaría como fórmula al abrir el archivo en Excel o Sheets
+  let s = String(v ?? '');
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
   return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const aCsv = (encabezado, filas) => '\uFEFF' + [encabezado, ...filas].map(f => f.map(celda).join(';')).join('\r\n');

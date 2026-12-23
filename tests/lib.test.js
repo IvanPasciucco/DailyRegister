@@ -160,6 +160,7 @@ describe('mejoras v6', () => {
   it('CSV de respaldo con ; y coma decimal', async () => {
     const { aCsv } = await import('../src/componentes/respaldo.js');
     expect(aCsv(['A', 'B'], [['x;y', 1.25]])).toBe('\uFEFFA;B\r\n"x;y";1,25');
+    expect(aCsv(['A'], [['=HYPERLINK("x")'], [-3]])).toBe('\uFEFFA\r\n"\'=HYPERLINK(""x"")"\r\n-3');
   });
 });
 
