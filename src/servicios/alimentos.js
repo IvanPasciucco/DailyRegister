@@ -1,8 +1,9 @@
 // Tabla de Alimentos: validación, búsqueda, preferencias de uso y combos (guardados en el teléfono)
 import { FAVORITOS, MAX_CHIPS } from '../config.js';
-import { estado, emitir } from '../estado.js';
+import { estado, emitir, historialDelUsuario } from '../estado.js';
 import { leerJSON, guardarJSON } from '../lib/almacen.js';
 import { normalizarTexto } from '../lib/texto.js';
+import { comidaPorHora } from '../lib/fechas.js';
 
 const CAMPOS = { kcal: 'calorías', proteinas: 'proteínas', carbos: 'carbos', grasas: 'grasas', fibra: 'fibra' };
 
@@ -104,41 +105,59 @@ export function quitarCombo(i) {
   guardarCombos(combos);
 }
 
-// ---------- Sugerencias para llegar a la proteína ----------
+// ---------- Sugerencias para sumar proteína ----------
 
-// Alimentos con mucha proteína por caloría, preferentemente entre los que ya usa cada uno,
-// con una porción razonable: hasta 3 unidades o 300 g y sin pasarse de las calorías que quedan
-// (mínimo 250 kcal). Si no alcanza para toda la proteína, se muestra cuánto aporta.
-export function sugerenciasProteina(c, m) {
+// Porción "normal" de un alimento, no la que haría falta para cubrir toda la proteína:
+// por unidad, 1 (o 2 si la unidad es chica, como un huevo o una clara) o lo que la persona suele comer;
+// por gramos, lo que suele comer o la porción de la tabla, entre 50 y 250 g.
+export function porcionHabitual(a, pref) {
+  const porUnidad = pref && pref.modo ? pref.modo === 'u' : !!a.medidaCasera;
+  if (porUnidad) {
+    const habitual = pref && pref.modo === 'u' && pref.valor > 0 ? pref.valor : (a.porcionBase <= 60 ? 2 : 1);
+    const valor = Math.min(habitual, a.porcionBase <= 60 ? 3 : 1.5);
+    return { modo: 'u', valor, gramos: valor * a.porcionBase };
+  }
+  const habitual = pref && pref.modo === 'g' && pref.valor > 0 ? pref.valor : a.porcionBase;
+  const valor = Math.round(Math.min(Math.max(habitual, 50), 250) / 10) * 10;
+  return { modo: 'g', valor, gramos: valor };
+}
+
+// "1 lata chica" para una unidad; "2 × clara" para varias (sin el "1" de la medida casera)
+function textoPorcion(a, p) {
+  if (p.modo === 'g') return `${p.valor}g`;
+  const medida = a.medidaCasera || `porción de ${a.porcionBase}g`;
+  return p.valor === 1 ? medida : `${String(p.valor).replace('.', ',')} × ${medida.replace(/^1\s+/, '')}`;
+}
+
+// Cuántas veces aparece cada alimento en esa comida en el historial (lo que se suele comer a esa hora)
+function vecesEnLaComida(comida) {
+  const veces = {};
+  const h = historialDelUsuario();
+  (h ? h.dias : []).forEach(d => (d.registros || []).forEach(r => {
+    if (r.comida === comida) veces[r.alimento] = (veces[r.alimento] || 0) + 1;
+  }));
+  return veces;
+}
+
+// Hasta 2 alimentos con mucha proteína por caloría, en una porción normal y sin pasarse de las calorías
+// que quedan. Primero los que se suelen comer en esta comida, después los que ya usa, después el resto.
+export function sugerenciasProteina(c, m, comida = comidaPorHora()) {
   const falta = (Number(m.proteinas) || 0) - (Number(c.proteinas) || 0);
   if (falta < 10 || !estado.alimentos.length) return [];
   const prefs = leerPrefs();
-  const candidatos = estado.alimentos.filter(a => esValido(a) && a.kcal > 0 && a.proteinas > 0 &&
-    a.porcionBase > 1 && a.proteinas / a.kcal >= 0.08);
-  const usados = candidatos.filter(a => prefs[a.nombre] && prefs[a.nombre].usos > 0);
-  const grupo = usados.length >= 2 ? usados : candidatos;
-  const quedanKcal = Math.max((Number(m.kcal) || 0) - (Number(c.kcal) || 0), 250);
+  const veces = vecesEnLaComida(comida);
+  const quedanKcal = Math.max((Number(m.kcal) || 0) - (Number(c.kcal) || 0), 150);
 
-  return grupo.map(a => {
-    const gramos = Math.min(falta / a.proteinas * a.porcionBase, 300, quedanKcal / a.kcal * a.porcionBase);
-    const pref = prefs[a.nombre];
-    const porUnidad = pref ? pref.modo === 'u' : !!a.medidaCasera;
-    let modo, valor, texto, gramosUsados;
-    if (porUnidad) {
-      valor = Math.min(3, Math.max(0.5, Math.round(gramos / a.porcionBase * 2) / 2));
-      gramosUsados = valor * a.porcionBase;
-      modo = 'u';
-      texto = `${String(valor).replace('.', ',')} × ${a.medidaCasera || a.porcionBase + 'g'}`;
-    } else {
-      valor = Math.max(10, Math.round(gramos / 10) * 10);
-      gramosUsados = valor;
-      modo = 'g';
-      texto = `${valor}g`;
-    }
-    const mac = macrosDe(a, gramosUsados);
-    return { a, modo, valor, texto, kcal: mac.kcal, prot: mac.proteinas, densidad: a.proteinas / a.kcal };
-  })
-    .filter(o => o.prot >= Math.min(10, falta))
-    .sort((x, y) => y.densidad - x.densidad)
+  return estado.alimentos
+    .filter(a => esValido(a) && a.kcal > 0 && a.proteinas > 0 && a.porcionBase > 1 && a.proteinas / a.kcal >= 0.08)
+    .map(a => {
+      const p = porcionHabitual(a, prefs[a.nombre]);
+      const mac = macrosDe(a, p.gramos);
+      const prioridad = veces[a.nombre] ? 2 : (prefs[a.nombre] && prefs[a.nombre].usos > 0 ? 1 : 0);
+      return { a, modo: p.modo, valor: p.valor, texto: textoPorcion(a, p), kcal: mac.kcal, prot: mac.proteinas, densidad: a.proteinas / a.kcal, prioridad };
+    })
+    // Que aporte algo (al menos 8 g o lo que falta) y entre en las calorías del día
+    .filter(o => o.prot >= Math.min(8, falta) && o.kcal <= quedanKcal)
+    .sort((x, y) => y.prioridad - x.prioridad || y.densidad - x.densidad)
     .slice(0, 2);
 }

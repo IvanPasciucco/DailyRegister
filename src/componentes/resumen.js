@@ -122,7 +122,7 @@ export function montarResumen(raiz) {
   function renderSugerencias() {
     const opciones = estado.resumen ? sugerenciasProteina(estado.resumen.c, estado.resumen.m) : [];
     $('sugerencia').innerHTML = opciones.length
-      ? `Para llegar a la proteína:<div class="sugs">${opciones.map(o => `
+      ? `Ideas para sumar proteína:<div class="sugs">${opciones.map(o => `
           <button type="button" class="sug" data-accion="sugerencia" data-nombre="${esc(o.a.nombre)}" data-modo="${o.modo}" data-valor="${o.valor}">
             <b>${esc(o.texto)}</b> de ${esc(o.a.nombre)} · +${fmtNum(o.prot)}g P · ${fmtNum(o.kcal)} kcal</button>`).join('')}</div>`
       : '';
@@ -191,7 +191,8 @@ export function montarResumen(raiz) {
   escuchar('datos', () => { render(); renderTipoDia(); });
   escuchar('dia-nuevo', renderTipoDia);
   $('metaPerfil').addEventListener('change', cambiarPerfil);
-  escuchar('historial', renderRacha);
+  // Las sugerencias priorizan lo que se suele comer en cada comida (sale del historial)
+  escuchar('historial', () => { renderRacha(); renderSugerencias(); });
   escuchar('preferencias', renderSugerencias);
   escuchar('usuario', () => { mostrar(panelMetas, false); renderTipoDia(); });
 }

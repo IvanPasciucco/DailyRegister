@@ -63,12 +63,31 @@ describe('alimentos', () => {
     expect(buscarAlimentos('')).toEqual([]);
   });
 
-  it('sugiere porciones razonables y nunca alimentos inválidos', () => {
-    const s = sugerenciasProteina({ kcal: 800, proteinas: 80 }, { kcal: 1850, proteinas: 140 });
-    expect(s.map(o => o.a.nombre)).toEqual(['Pechuga de pollo', 'Huevo entero']);
-    expect(s[0].texto).toBe('190g');
-    // por unidad: como máximo 3
-    expect(s[1].valor).toBeLessThanOrEqual(3);
+  it('sugiere porciones normales (no las que cubrirían toda la proteína) y nunca alimentos inválidos', () => {
+    estado.alimentos.push({ nombre: 'Atún al natural', estado: 'escurrido', porcionBase: 120, medidaCasera: '1 lata chica', kcal: 130, proteinas: 28, carbos: 0, grasas: 1 });
+    // Faltan 60 g: igual se propone 1 lata, no 2,5
+    const s = sugerenciasProteina({ kcal: 800, proteinas: 80 }, { kcal: 1850, proteinas: 140 }, 'Almuerzo');
+    expect(s.map(o => o.a.nombre)).toEqual(['Atún al natural', 'Pechuga de pollo']);
+    expect(s[0]).toMatchObject({ modo: 'u', valor: 1, texto: '1 lata chica' });
+    expect(s[1].texto).toBe('100g');
     expect(sugerenciasProteina({ kcal: 800, proteinas: 135 }, { kcal: 1850, proteinas: 140 })).toEqual([]);
+  });
+
+  it('las unidades chicas van de a 2 y se respeta lo que cada uno suele comer', async () => {
+    const { porcionHabitual } = await import('../src/servicios/alimentos.js');
+    const huevo = estado.alimentos[1];
+    expect(porcionHabitual(huevo, null)).toMatchObject({ modo: 'u', valor: 2 });
+    expect(porcionHabitual(huevo, { modo: 'u', valor: 3 })).toMatchObject({ valor: 3 });
+    expect(porcionHabitual(huevo, { modo: 'u', valor: 8 })).toMatchObject({ valor: 3 });
+    expect(porcionHabitual(estado.alimentos[0], { modo: 'g', valor: 180 })).toMatchObject({ modo: 'g', valor: 180 });
+    expect(porcionHabitual(estado.alimentos[0], { modo: 'g', valor: 600 })).toMatchObject({ valor: 250 });
+  });
+
+  it('prioriza lo que se suele comer en esa comida', () => {
+    estado.historial = { usuario: 'Sole', dias: [{ fecha: '2026-12-01', registros: [{ comida: 'Desayuno', alimento: 'Huevo entero' }] }] };
+    const s = sugerenciasProteina({ kcal: 800, proteinas: 80 }, { kcal: 1850, proteinas: 140 }, 'Desayuno');
+    expect(s[0].a.nombre).toBe('Huevo entero');
+    expect(s[0].texto).toBe('2 × unidad');
+    estado.historial = null;
   });
 });

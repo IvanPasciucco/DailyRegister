@@ -268,7 +268,7 @@ describe('app', () => {
 
   it('sugerencias de proteína: sin inválidos y listas para agregar', () => {
     const sug = $('sugerencia');
-    expect(sug.textContent).toContain('Para llegar a la proteína');
+    expect(sug.textContent).toContain('Ideas para sumar proteína');
     expect(sug.querySelectorAll('.sug').length).toBeGreaterThanOrEqual(1);
     expect(sug.textContent).not.toContain('Café cortado');
     expect(sug.textContent).not.toContain('Te con leche');
