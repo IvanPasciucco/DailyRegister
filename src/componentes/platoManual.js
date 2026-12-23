@@ -1,6 +1,6 @@
 // Plato completo cargado a mano (se guarda también en la Tabla de Alimentos como 1 porción)
 import { delegar, mostrar, visible } from '../lib/dom.js';
-import { estado } from '../estado.js';
+import { estado, emitir } from '../estado.js';
 import { encolar } from '../servicios/cola.js';
 
 const CAMPOS = [
@@ -46,6 +46,7 @@ export function montarPlatoManual(raiz, comidaElegida) {
     });
     raiz.querySelectorAll('input').forEach(i => { i.value = ''; });
     mostrar(panel, false);
+    emitir('agregado');
   }
 
   delegar(raiz, 'click', {

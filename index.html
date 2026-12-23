@@ -12,17 +12,46 @@
   <title>Mi Registro Diario</title>
 </head>
 <body>
-  <!-- Cada sección la arma su componente en src/componentes -->
+  <!-- Cada sección la arma su componente en src/componentes; las vistas se cambian con la barra de abajo -->
   <main class="container">
     <header id="encabezado"></header>
-    <section class="card" id="tarjetaResumen"></section>
-    <section class="card" id="tarjetaAgregar"></section>
-    <section class="card" id="tarjetaCargado"></section>
-    <section class="card" id="tarjetaHistorial"></section>
-    <section class="card" id="tarjetaCalendario"></section>
-    <section class="card" id="tarjetaPeso"></section>
-    <footer class="pie-version" id="pieVersion"></footer>
+
+    <div class="vista" id="vistaHoy" data-vista="hoy">
+      <section class="card" id="tarjetaResumen"></section>
+      <section class="card" id="tarjetaCargado"></section>
+    </div>
+
+    <div class="vista" id="vistaProgreso" data-vista="progreso" hidden>
+      <section class="card" id="tarjetaHistorial"></section>
+      <section class="card" id="tarjetaCalendario"></section>
+    </div>
+
+    <div class="vista" id="vistaPeso" data-vista="peso" hidden>
+      <section class="card" id="tarjetaPeso"></section>
+    </div>
+
+    <div class="vista" id="vistaMas" data-vista="mas" hidden>
+      <section class="card" id="tarjetaMas"></section>
+      <footer class="pie-version" id="pieVersion"></footer>
+    </div>
   </main>
+
+  <!-- Agregar alimento: hoja que sube desde abajo al tocar ＋ -->
+  <div class="hoja-fondo hoja-agregar-fondo" id="hojaAgregar" hidden>
+    <div class="hoja hoja-grande" role="dialog" aria-modal="true" aria-label="Agregar alimento">
+      <button type="button" class="hoja-cerrar" data-accion="cerrarHoja" aria-label="Cerrar">✕</button>
+      <section id="tarjetaAgregar"></section>
+    </div>
+  </div>
+
+  <button type="button" class="fab" id="btnAgregar" aria-label="Agregar alimento">＋</button>
+
+  <nav class="barra-nav" id="barraNav" aria-label="Secciones">
+    <button type="button" data-accion="vista" data-vista="hoy"><span class="nav-icono" aria-hidden="true">🏠</span>Hoy</button>
+    <button type="button" data-accion="vista" data-vista="progreso"><span class="nav-icono" aria-hidden="true">📈</span>Progreso</button>
+    <button type="button" data-accion="vista" data-vista="peso"><span class="nav-icono" aria-hidden="true">⚖️</span>Peso</button>
+    <button type="button" data-accion="vista" data-vista="mas"><span class="nav-icono" aria-hidden="true">☰</span>Más</button>
+  </nav>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

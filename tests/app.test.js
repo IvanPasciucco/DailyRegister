@@ -481,6 +481,40 @@ describe('app', () => {
     await esperar(250);
   });
 
+  it('navegación: pestañas, botón ＋, cerrar con ✕ o atrás, y se cierra al cargar', async () => {
+    const pestaña = (v) => $('barraNav').querySelector(`[data-vista="${v}"]`);
+    const hojaAbierta = () => !$('hojaAgregar').hidden;
+    tocar(pestaña('hoy'));
+    expect($('vistaHoy').hidden).toBe(false);
+    expect($('vistaPeso').hidden).toBe(true);
+
+    tocar(pestaña('progreso'));
+    expect($('vistaProgreso').hidden).toBe(false);
+    expect($('vistaHoy').hidden).toBe(true);
+    expect(sessionStorage.getItem('vista')).toBe('progreso');
+    expect(pestaña('progreso').getAttribute('aria-current')).toBe('page');
+    tocar(pestaña('mas'));
+    expect($('tarjetaMas').textContent).toContain('Recetas caseras');
+    tocar(pestaña('hoy'));
+
+    tocar($('btnAgregar'));
+    expect(hojaAbierta()).toBe(true);
+    tocar($('hojaAgregar').querySelector('[data-accion="cerrarHoja"]'));
+    expect(hojaAbierta()).toBe(false);
+    await esperar(50);
+
+    tocar($('btnAgregar'));
+    history.back();
+    await esperar(50);
+    expect(hojaAbierta()).toBe(false);
+
+    tocar($('btnAgregar'));
+    tocar(chip('Banana'));
+    tocar($('btnAdd'));
+    expect(hojaAbierta()).toBe(false);
+    await esperar();
+  });
+
   it('clave: la pide, la manda y no pierde cargas si es incorrecta', async () => {
     const { cargarDatos } = await import('../src/servicios/dia.js');
     const { procesarCola } = await import('../src/servicios/cola.js');

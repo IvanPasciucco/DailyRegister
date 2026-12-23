@@ -13,7 +13,6 @@ import { encolarAlta } from '../servicios/cola.js';
 import { diaAnteriorConDatos, itemsParaRepetir } from '../servicios/historial.js';
 import { montarPlatoManual } from './platoManual.js';
 import { montarAlimentoNuevo } from './alimentoNuevo.js';
-import { montarReceta } from './receta.js';
 
 const avisoInvalido = (malos) => `<div class="aviso-invalido" style="margin-top:0;">⚠ Este alimento tiene mal cargado: <b>${esc(malos.join(', '))}</b>.` +
   `<button type="button" class="btn-corregir" data-accion="corregir">Corregir ahora</button></div>`;
@@ -57,7 +56,6 @@ const plantilla = () => `
 
   <div class="zona-extra">
     <div id="zonaPlatoManual"></div>
-    <div id="zonaReceta"></div>
     <div id="zonaAlimentoNuevo"></div>
   </div>
 `;
@@ -220,6 +218,7 @@ export function montarAgregar(raiz) {
     elegido = '';
     refrescarAlimentos();
     confirmarEnBoton(btn, ambos ? 'Agregado para los dos ✓' : 'Agregado ✓', 1200);
+    emitir('agregado');
   }
 
   // ---------- Chips: combos y favoritos ----------
@@ -252,6 +251,7 @@ export function montarAgregar(raiz) {
       registrarUso(it.alimento);
       encolarAlta({ comida, alimento: it.alimento, cantidad: it.cantidad, preview: { cantidad: it.cantidad, ...macrosDe(buscarPorNombre(it.alimento), it.cantidad) } });
     });
+    emitir('agregado');
   }
 
   function renderPanelCombos() {
@@ -306,6 +306,7 @@ export function montarAgregar(raiz) {
       registrarUso(r.alimento);
       encolarAlta({ comida, alimento: r.alimento, cantidad: Number(r.cantidad), preview: { cantidad: r.cantidad, kcal: r.kcal, proteinas: r.proteinas, carbos: r.carbos, grasas: r.grasas } });
     });
+    emitir('agregado');
   }
 
   // ---------- Eventos ----------
@@ -361,6 +362,5 @@ export function montarAgregar(raiz) {
   renderSeleccion();
   renderOtro();
   montarPlatoManual(q('#zonaPlatoManual'), () => selComida.value);
-  montarReceta(q('#zonaReceta'));
   montarAlimentoNuevo(q('#zonaAlimentoNuevo'));
 }
