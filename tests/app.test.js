@@ -574,6 +574,31 @@ describe('app', () => {
     expect(items()).not.toContain('Banana');
   });
 
+  it('lo de siempre: propone la comida habitual de esta hora y la carga con un toque', async () => {
+    const { emitir } = await import('../src/estado.js');
+    const { comidaPorHora } = await import('../src/lib/fechas.js');
+    const comida = comidaPorHora();
+    const guardado = estado.historial;
+    estado.historial = { ...guardado, dias: [...guardado.dias,
+      ...[11, 12, 13, 14].map(n => ({ fecha: isoHace(n), kcal: 1500, proteinas: 100, registros: [{ comida, alimento: 'Banana', cantidad: 120 }] }))] };
+    emitir('historial');
+    const caja = $('loDeSiempre');
+    const yaCargada = [...document.querySelectorAll('#listaRegistros .meal-title')].some(x => x.textContent.startsWith(comida));
+    if (yaCargada) {
+      expect(caja.textContent.trim()).toBe('');
+    } else {
+      expect(caja.textContent).toContain('de siempre');
+      expect(caja.textContent).toContain('Banana');
+      const n = b.posts.length;
+      tocar(caja.querySelector('[data-accion="habitual"]'));
+      for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
+      expect(b.posts.slice(n).some(x => x.action === 'addEntry' && x.comida === comida && x.alimento === 'Banana' && x.cantidad === 120)).toBe(true);
+      expect(caja.textContent.trim()).toBe('');   // ya se cargó esa comida
+    }
+    estado.historial = guardado;
+    emitir('historial');
+  });
+
   it('navegación: pestañas, botón ＋, cerrar con ✕ o atrás, y se cierra al cargar', async () => {
     const pestaña = (v) => $('barraNav').querySelector(`[data-vista="${v}"]`);
     const hojaAbierta = () => !$('hojaAgregar').hidden;

@@ -197,3 +197,40 @@ describe('gasto real', () => {
       .toEqual({ kcal: 1650, proteinas: 140, carbos: 142, grasas: 58, fibra: 28 });
   });
 });
+
+describe('lo de siempre', () => {
+  const hoy = new Date(2026, 11, 23, 9);
+  const dia = (n) => isoDe(new Date(2026, 11, 23 - n));
+  const desayuno = (n, extra = []) => ({ fecha: dia(n), registros: [
+    { comida: 'Desayuno', alimento: 'Banana', cantidad: 120 },
+    { comida: 'Almuerzo', alimento: 'Pechuga de pollo', cantidad: 200 },
+    ...extra
+  ] });
+
+  it('toma lo que aparece en más de la mitad de los días, con la cantidad más repetida', async () => {
+    const { loDeSiempre } = await import('../src/servicios/habitual.js');
+    if (!estado.alimentos.some(a => a.nombre === 'Banana')) estado.alimentos.push({ nombre: 'Banana', estado: 'cruda', porcionBase: 120, medidaCasera: '1 mediana', kcal: 107, proteinas: 1.3, carbos: 27, grasas: 0.4 });
+    const dias = [
+      desayuno(1, [{ comida: 'Desayuno', alimento: 'Huevo entero', cantidad: 100 }]),
+      desayuno(2, [{ comida: 'Desayuno', alimento: 'Huevo entero', cantidad: 100 }]),
+      desayuno(3, [{ comida: 'Desayuno', alimento: 'Huevo entero', cantidad: 50 }]),
+      desayuno(4),
+      desayuno(5, [{ comida: 'Desayuno', alimento: 'Huevo entero', cantidad: 100 }]),
+      { fecha: dia(6), registros: [{ comida: 'Desayuno', alimento: 'Pechuga de pollo', cantidad: 100 }] },
+      { fecha: dia(40), registros: [{ comida: 'Desayuno', alimento: 'Pechuga de pollo', cantidad: 100 }] }   // fuera de las 4 semanas
+    ];
+    const r = loDeSiempre(dias, 'Desayuno', hoy);
+    expect(r.map(x => [x.alimento, x.cantidad])).toEqual([['Banana', 120], ['Huevo entero', 100]]);
+    expect(loDeSiempre(dias, 'Merienda', hoy)).toEqual([]);
+    expect(loDeSiempre(dias.slice(0, 3), 'Desayuno', hoy)).toEqual([]);   // menos de 4 días
+  });
+
+  it('muestra la cantidad en medidas caseras cuando son unidades', async () => {
+    const { textoCantidad } = await import('../src/servicios/habitual.js');
+    const huevo = { porcionBase: 50, medidaCasera: '1 unidad' };
+    expect(textoCantidad(huevo, 100)).toBe('2 unidades');
+    expect(textoCantidad(huevo, 50)).toBe('1 unidad');
+    expect(textoCantidad(huevo, 73)).toBe('73 g');
+    expect(textoCantidad({ porcionBase: 100, medidaCasera: '' }, 200)).toBe('200 g');
+  });
+});

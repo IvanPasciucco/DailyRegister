@@ -1,15 +1,19 @@
 // "Cargado hoy": registros del día agrupados por comida, con +1, borrar (con deshacer), editar,
 // guardar una comida como combo y copiar el resumen del día
 import { ICONO_COMIDA, ORDEN_COMIDAS } from '../config.js';
-import { estado, escuchar, emitir } from '../estado.js';
+import { estado, escuchar, emitir, historialDelUsuario } from '../estado.js';
 import { delegar, mostrar, confirmarEnBoton } from '../lib/dom.js';
-import { esc, plural, leerNumero } from '../lib/texto.js';
-import { buscarPorNombre, registrarUso, agregarCombo } from '../servicios/alimentos.js';
+import { esc, plural, leerNumero, fmtNum } from '../lib/texto.js';
+import { comidaPorHora, hoyISO } from '../lib/fechas.js';
+import { leerJSON, guardarJSON } from '../lib/almacen.js';
+import { loDeSiempre, textoCantidad, totalHabitual } from '../servicios/habitual.js';
+import { buscarPorNombre, registrarUso, agregarCombo, macrosDe } from '../servicios/alimentos.js';
 import { filasDelDia, encolarAlta, borrarRegistro, deshacerBorrado } from '../servicios/cola.js';
 import { cargarDatos } from '../servicios/dia.js';
 
 const plantilla = () => `
   <h2><span class="icono" aria-hidden="true">🍽️</span>Cargado hoy</h2>
+  <div id="loDeSiempre"></div>
   <div id="listaRegistros"><div class="loading">Cargando datos de la planilla...</div></div>
   <button type="button" class="btn-secondary" id="btnCopiar" data-accion="copiar">Copiar resumen de hoy</button>
 `;
@@ -76,6 +80,42 @@ export function montarCargadoHoy(raiz) {
     }).join('');
   }
 
+  // "Lo de siempre" de la comida de esta hora: solo si todavía no se cargó y no se descartó hoy
+  let habitual = { comida: '', items: [] };
+  function renderHabitual() {
+    const caja = raiz.querySelector('#loDeSiempre');
+    const comida = comidaPorHora();
+    const h = historialDelUsuario();
+    const descartado = leerJSON('habitualNo_' + estado.usuario, null);
+    const yaCargada = estado.datos && filasDelDia().some(r => r.comida === comida);
+    const items = h && estado.datos && !yaCargada && !(descartado && descartado.fecha === hoyISO() && descartado.comida === comida)
+      ? loDeSiempre(h.dias, comida) : [];
+    habitual = { comida, items };
+    if (!items.length) return (caja.innerHTML = '');
+    const t = totalHabitual(items);
+    caja.innerHTML = `
+      <div class="habitual">
+        <div class="habitual-titulo">${ICONO_COMIDA[comida] || '🍴'} Tu ${esc(comida.toLowerCase())} de siempre</div>
+        <div class="habitual-items">${items.map(x => `${esc(x.alimento)} <span class="texto-suave">(${esc(textoCantidad(x.a, x.cantidad))})</span>`).join(' + ')}</div>
+        <div class="habitual-pie">
+          <span class="texto-suave texto-chico">${fmtNum(t.kcal)} kcal · P: ${fmtNum(t.proteinas)}g</span>
+          <button type="button" class="btn-link" data-accion="habitualNo">Ahora no</button>
+          <button type="button" class="btn-mini" data-accion="habitual">Cargar</button>
+        </div>
+      </div>`;
+  }
+
+  function cargarHabitual() {
+    const { comida, items } = habitual;
+    if (!items.length) return;
+    const lista = items.map(x => `• ${x.alimento} (${textoCantidad(x.a, x.cantidad)})`).join('\n');
+    if (!confirm(`¿Cargar en ${comida}?\n\n${lista}`)) return;
+    items.forEach(x => {
+      registrarUso(x.alimento);
+      encolarAlta({ comida, alimento: x.alimento, cantidad: x.cantidad, preview: { cantidad: x.cantidad + 'g', ...macrosDe(x.a, x.cantidad) } });
+    });
+  }
+
   function renderCarga() {
     const c = estado.carga;
     lista.innerHTML = c.tipo === 'cargando'
@@ -132,10 +172,13 @@ export function montarCargadoHoy(raiz) {
     editar: (el) => { const r = fila(el); if (r) emitir('editar-registro', r); },
     combo: (el) => guardarCombo(el.dataset.comida, el),
     copiar: copiarResumen,
+    habitual: cargarHabitual,
+    habitualNo: () => { guardarJSON('habitualNo_' + estado.usuario, { fecha: hoyISO(), comida: habitual.comida }); renderHabitual(); },
     reintentar: () => cargarDatos()
   });
 
   ['datos', 'cola', 'borrado', 'red', 'carga'].forEach(ev => escuchar(ev, render));
+  ['datos', 'cola', 'historial', 'usuario', 'vista', 'dia-nuevo'].forEach(ev => escuchar(ev, renderHabitual));
   montarToast();
 }
 

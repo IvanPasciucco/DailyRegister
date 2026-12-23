@@ -360,3 +360,11 @@ label.btn-foto {
 .btn-icono { border: none; background: var(--primary-soft); border-radius: 10px; width: 34px; height: 34px; flex: none; cursor: pointer; font-size: 14px; }
 .btn-pasado { margin-top: 10px; }
 .form-pasado { margin-top: 8px; }
+
+/* Lo de siempre */
+.habitual { background: var(--primary-soft); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 12px; }
+.habitual-titulo { font-weight: 800; font-size: 14px; }
+.habitual-items { font-size: 14px; margin: 4px 0 8px; line-height: 1.5; }
+.habitual-pie { display: flex; align-items: center; gap: 10px; }
+.habitual-pie .texto-chico { flex: 1; }
+.habitual-pie .btn-link { margin: 0; display: inline; padding: 6px 4px; }
