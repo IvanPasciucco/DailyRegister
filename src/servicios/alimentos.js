@@ -105,6 +105,20 @@ export function quitarCombo(i) {
   guardarCombos(combos);
 }
 
+// ---------- Azúcar y sodio del día (de los alimentos que tienen el dato cargado) ----------
+
+export function extrasDelDia(registros) {
+  let azucar = 0, sodio = 0, conAzucar = false, conSodio = false;
+  (registros || []).forEach(r => {
+    const a = buscarPorNombre(r.alimento);
+    if (!a || !(Number(r.cantidad) > 0)) return;
+    const f = Number(r.cantidad) / (a.porcionBase || 100);
+    if (a.azucar != null) { azucar += Number(a.azucar) * f; conAzucar = true; }
+    if (a.sodio != null) { sodio += Number(a.sodio) * f; conSodio = true; }
+  });
+  return { azucar: conAzucar ? azucar : null, sodio: conSodio ? sodio : null };
+}
+
 // ---------- Sugerencias para sumar proteína ----------
 
 // Porción "normal" de un alimento, no la que haría falta para cubrir toda la proteína:
@@ -122,11 +136,26 @@ export function porcionHabitual(a, pref) {
   return { modo: 'g', valor, gramos: valor };
 }
 
-// "1 lata chica" para una unidad; "2 × clara" para varias (sin el "1" de la medida casera)
+// Plural de una medida casera: cada palabra hasta la primera preposición ("lata chica" → "latas chicas",
+// "rebanada de pan" → "rebanadas de pan")
+export function pluralMedida(medida) {
+  let corte = false;
+  return medida.split(' ').map(w => {
+    if (corte || !w) return w;
+    if (/^[(\d]/.test(w)) { corte = true; return w; }
+    if (['de', 'del', 'con', 'sin', 'a', 'en', 'para', '/'].includes(w.toLowerCase())) { corte = true; return w; }
+    if (/s$/i.test(w)) return w;
+    if (/z$/i.test(w)) return w.slice(0, -1) + 'ces';
+    return /[aeiouáéó]$/i.test(w) ? w + 's' : w + 'es';
+  }).join(' ');
+}
+
+// "1 lata chica" para una unidad; "2 claras" o "1,5 porciones" para varias
 function textoPorcion(a, p) {
   if (p.modo === 'g') return `${p.valor}g`;
   const medida = a.medidaCasera || `porción de ${a.porcionBase}g`;
-  return p.valor === 1 ? medida : `${String(p.valor).replace('.', ',')} × ${medida.replace(/^1\s+/, '')}`;
+  if (p.valor === 1) return medida;
+  return `${String(p.valor).replace('.', ',')} ${pluralMedida(medida.replace(/^1\s+/, ''))}`;
 }
 
 // Cuántas veces aparece cada alimento en esa comida en el historial (lo que se suele comer a esa hora)

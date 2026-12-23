@@ -281,3 +281,56 @@ body.dark .btn-corregir { background: #ffd8a8; color: #3a2a12; }
 .cal-punto.parcial { background: var(--primary-soft); color: var(--primary); }
 .cal-punto.alto { background: var(--danger-soft); color: var(--danger); }
 #calDetalle .hist-dia { margin-top: 10px; }
+
+/* Hora de cada carga, buscador con escáner y azúcar/sodio del día */
+.item-info .sub .hora { font-weight: 800; color: var(--text); }
+.fila-buscador { display: flex; gap: 8px; }
+.fila-buscador input { flex: 1; min-width: 0; }
+.btn-escanear { width: 50px; flex: none; border: none; border-radius: var(--radius-sm); background: var(--primary-soft); font-size: 20px; cursor: pointer; }
+.extras-dia { margin-top: 10px; font-size: 12px; color: var(--muted); text-align: center; }
+.extras-dia:empty { display: none; }
+.extras-dia b { color: var(--text); }
+
+/* Objetivo de peso */
+.peso-proyeccion { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 8px; }
+.peso-proyeccion:empty { display: none; }
+.peso-proyeccion b { color: var(--text); }
+.peso-meta { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.peso-meta summary { cursor: pointer; font-size: 14px; font-weight: 800; color: var(--primary); list-style: none; }
+.peso-meta summary::-webkit-details-marker { display: none; }
+
+/* Desafío y estadísticas del mes */
+#desafio:not(:empty) { margin-bottom: 16px; }
+.desafio-fila { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+.desafio-nombre { width: 64px; font-weight: 800; white-space: nowrap; }
+.desafio-barra { flex: 1; height: 10px; border-radius: 99px; background: var(--border); overflow: hidden; }
+.desafio-barra span { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+.desafio-pts { width: 42px; text-align: right; color: var(--muted); }
+.desafio-pts b { color: var(--text); }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { background: var(--bg-soft, var(--primary-soft)); border-radius: var(--radius-sm); padding: 10px 12px; }
+.stat b { display: block; font-size: 18px; }
+.stat span { font-size: 12px; color: var(--muted); }
+
+/* Plan, compras y respaldo */
+.plan-cabecera { font-weight: 800; font-size: 14px; margin: 12px 0 6px; }
+.plan-comida { margin-bottom: 10px; }
+.plan-comida-titulo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.plan-comida-titulo .btn-mini, .plan-comida-titulo .tag-ok { margin-left: auto; }
+.btn-mini { border: none; border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 800; background: var(--primary); color: #fff; cursor: pointer; }
+.tag-ok { font-size: 12px; font-weight: 800; color: var(--accent); }
+.compra { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.compra span { flex: 1; }
+.compra.hecha span { text-decoration: line-through; color: var(--muted); }
+.compras-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.compras-acciones .btn-toggle { flex: 1 1 auto; width: auto; margin: 0; }
+
+/* Carga desde foto */
+.pasos { margin: 0 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.7; }
+.pasos .btn-mini { margin-left: 4px; }
+#csvTexto { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+#csvArchivo { margin: 8px 0; font-size: 13px; }
+.csv-fila { font-size: 13px; padding: 4px 0; }
+.compra input[type="checkbox"] { width: 20px; height: 20px; padding: 0; flex: none; accent-color: var(--primary); }
+#csvTexto { resize: vertical; font-size: 13px; }
+#csvArchivo { padding: 8px; }

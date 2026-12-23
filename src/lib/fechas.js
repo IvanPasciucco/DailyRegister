@@ -8,6 +8,9 @@ export function isoDe(d) {
 
 export const hoyISO = () => isoDe(new Date());
 
+// "08:05": hora del teléfono, para guardar cuándo se cargó cada comida
+export const horaActual = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
 export function isoHaceDias(n) {
   const d = new Date();
   d.setDate(d.getDate() - n);

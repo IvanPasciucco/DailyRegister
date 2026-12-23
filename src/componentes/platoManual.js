@@ -2,6 +2,7 @@
 import { delegar, mostrar, visible } from '../lib/dom.js';
 import { estado, emitir } from '../estado.js';
 import { encolar } from '../servicios/cola.js';
+import { horaActual } from '../lib/fechas.js';
 
 const CAMPOS = [
   { id: 'mKcal', clave: 'kcal', etiqueta: 'Calorías (kcal)', ejemplo: 620 },
@@ -41,7 +42,7 @@ export function montarPlatoManual(raiz, comidaElegida) {
       tipo: 'add',
       usuario: estado.usuario,
       descripcion: nombrePlato,
-      payload: { action: 'addManualDish', usuario: estado.usuario, comida, nombrePlato, ...m },
+      payload: { action: 'addManualDish', usuario: estado.usuario, comida, nombrePlato, ...m, hora: horaActual() },
       preview: { comida, alimento: nombrePlato, cantidad: '1 plato', kcal: m.kcal, proteinas: m.proteinas, carbos: m.carbos, grasas: m.grasas }
     });
     raiz.querySelectorAll('input').forEach(i => { i.value = ''; });

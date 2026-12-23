@@ -25,15 +25,20 @@ function limpiarRegistrosDiarios() {
     const sh = ss.getSheetByName(SHEETS_POR_USUARIO[usuario]);
     if (!sh) return;
     const numRows = Math.max(sh.getLastRow(), FILA_INICIO_CARGA) - FILA_INICIO_CARGA + 1;
-    // Borra SOLO las columnas editables (Comida=B, Alimento=C, Cantidad=F) para no tocar las fórmulas
+    // Borra SOLO las columnas editables (Comida=B, Alimento=C, Cantidad=F y la hora) para no tocar las fórmulas
     sh.getRange(FILA_INICIO_CARGA, COL_COMIDA, numRows, 2).clearContent();
     sh.getRange(FILA_INICIO_CARGA, COL_CANTIDAD, numRows, 1).clearContent();
+    if (columnaHoraEnUso(sh)) sh.getRange(FILA_INICIO_CARGA, COL_HORA, numRows, 1).clearContent();
   });
 }
 
+const ENCABEZADOS_HISTORIAL = ['Fecha', 'Usuario', 'Comida', 'Alimento', 'Cantidad', 'Kcal', 'Proteínas', 'Carbos', 'Grasas', 'Fibra', 'Hora'];
+
 function getHistorialSheet() {
-  return hojaConEncabezados(SHEET_HISTORIAL,
-    ['Fecha', 'Usuario', 'Comida', 'Alimento', 'Cantidad', 'Kcal', 'Proteínas', 'Carbos', 'Grasas', 'Fibra']);
+  const sh = hojaConEncabezados(SHEET_HISTORIAL, ENCABEZADOS_HISTORIAL);
+  // Pestañas creadas antes de guardar la hora: se agrega el encabezado que falta
+  if (String(sh.getRange(1, 11).getValue()).trim() === '') sh.getRange(1, 11).setValue('Hora');
+  return sh;
 }
 
 // Copia los registros del día a Historial (una vez por fecha y usuario)
@@ -48,7 +53,7 @@ function archivarDia() {
   Object.keys(SHEETS_POR_USUARIO).forEach(usuario => {
     if (yaArchivado(usuario)) return;
     leerRegistros(getSheetForUser(usuario)).forEach(r => {
-      filas.push([fecha, usuario, r.comida, r.alimento, r.cantidad, r.kcal, r.proteinas, r.carbos, r.grasas, r.fibra]);
+      filas.push([fecha, usuario, r.comida, r.alimento, r.cantidad, r.kcal, r.proteinas, r.carbos, r.grasas, r.fibra, r.hora || '']);
     });
   });
 
@@ -58,7 +63,7 @@ function archivarDia() {
 // Últimos N días guardados del usuario (sin incluir hoy), del más reciente al más viejo
 function getHistorial(usuario, dias) {
   const user = usuarioValido(usuario);
-  const n = Math.min(Math.max(Number(dias) || 7, 1), 120);
+  const n = Math.min(Math.max(Number(dias) || 7, 1), 730);
   const desde = fechaArgentina(n * 24);
   const meta = leerResumen(getSheetForUser(user)).meta;
 
@@ -66,7 +71,7 @@ function getHistorial(usuario, dias) {
   if (!sh || sh.getLastRow() < 2) return { usuario: user, meta: meta, dias: [] };
 
   const porFecha = {};
-  sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues().forEach(v => {
+  sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues().forEach(v => {
     const fecha = fechaComoTexto(v[0]);
     if (String(v[1]) !== user || fecha < desde) return;
     if (!porFecha[fecha]) porFecha[fecha] = { fecha: fecha, kcal: 0, proteinas: 0, carbos: 0, grasas: 0, fibra: 0, registros: [] };
@@ -79,7 +84,8 @@ function getHistorial(usuario, dias) {
       proteinas: Number(v[6]) || 0,
       carbos: Number(v[7]) || 0,
       grasas: Number(v[8]) || 0,
-      fibra: Number(v[9]) || 0
+      fibra: Number(v[9]) || 0,
+      hora: horaComoTexto(v[10])
     };
     d.registros.push(r);
     MACROS.forEach(k => { d[k] += r[k]; });

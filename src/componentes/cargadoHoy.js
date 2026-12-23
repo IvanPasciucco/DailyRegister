@@ -33,7 +33,7 @@ export function montarCargadoHoy(raiz) {
       <div class="item${r.pendiente ? ' pendiente' : ''}">
         <div class="item-info${editable ? ' editable' : ''}"${editable ? ` data-accion="editar" data-indice="${idx}" title="Tocá para cambiar la cantidad o la comida"` : ''}>
           <div class="title">${esc(r.alimento)} <span class="cantidad">(${esc(r.cantidad)})</span>${editable ? '<span class="lapiz">✎</span>' : ''}</div>
-          <div class="sub"><b>${Math.round(r.kcal)} kcal</b> · P: ${Math.round(r.proteinas)}g | C: ${Math.round(r.carbos)}g | G: ${Math.round(r.grasas)}g</div>
+          <div class="sub">${r.hora ? `<span class="hora">${esc(r.hora)}</span> · ` : ''}<b>${Math.round(r.kcal)} kcal</b> · P: ${Math.round(r.proteinas)}g | C: ${Math.round(r.carbos)}g | G: ${Math.round(r.grasas)}g</div>
         </div>
         <div class="item-actions">${acciones}</div>
       </div>`;

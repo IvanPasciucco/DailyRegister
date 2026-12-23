@@ -5,12 +5,15 @@ import { delegar, mostrar, visible, conBotonOcupado, desplazarA } from '../lib/d
 import { esc, fmtNum, normalizarTexto } from '../lib/texto.js';
 import { buscarPorNombre, camposInvalidos } from '../servicios/alimentos.js';
 import { escribirAhora } from '../servicios/dia.js';
+import { encolarAlimento } from '../servicios/cola.js';
 import { codigoValido, buscarProducto } from '../servicios/openfoodfacts.js';
 import { abrirEscaner } from './escaner.js';
 
 // Campos del formulario: id del input → clave del alimento
-const TEXTOS = { aNombre: 'nombre', aEstado: 'estado', aCategoria: 'categoria', aCasera: 'medidaCasera' };
+const TEXTOS = { aNombre: 'nombre', aEstado: 'estado', aCategoria: 'categoria', aCasera: 'medidaCasera', aCodigo: 'codigo' };
 const NUMEROS = { aPorcion: 'porcionBase', aKcal: 'kcal', aProt: 'proteinas', aCarb: 'carbos', aGras: 'grasas', aFib: 'fibra' };
+// Opcionales: vacíos no se mandan (no pisan lo que haya en la planilla)
+const OPCIONALES = { aAzucar: 'azucar', aSodio: 'sodio' };
 
 const campo = (id, etiqueta, tipo, extra = '') =>
   `<div><label for="${id}">${etiqueta}</label><input type="${tipo}" id="${id}" ${tipo === 'number' ? 'inputmode="decimal"' : ''} ${extra}></div>`;
@@ -36,8 +39,12 @@ const plantilla = () => `
       ${campo('aCarb', 'Carbos (g)', 'number')}
       ${campo('aGras', 'Grasas (g)', 'number')}
     </div>
-    <label for="aFib">Fibra (g) — opcional</label>
-    <input type="number" id="aFib" inputmode="decimal">
+    <div class="grid-2">
+      ${campo('aFib', 'Fibra (g)', 'number', 'placeholder="Opcional"')}
+      ${campo('aAzucar', 'Azúcares (g)', 'number', 'placeholder="Opcional"')}
+      ${campo('aSodio', 'Sodio (mg)', 'number', 'placeholder="Opcional"')}
+      ${campo('aCodigo', 'Código de barras', 'text', 'inputmode="numeric" placeholder="Opcional"')}
+    </div>
     <datalist id="listaEstados"></datalist>
     <datalist id="listaCategorias"></datalist>
     <button type="button" class="btn-add btn-acento" id="btnAlimento" data-accion="guardar">Guardar en la tabla</button>
@@ -72,6 +79,7 @@ export function montarAlimentoNuevo(raiz) {
       const v = Number(a[k]);
       input(id).value = malos.has(etiqueta[k]) || !isFinite(v) ? '' : (v || (k === 'porcionBase' ? 100 : 0));
     });
+    Object.entries(OPCIONALES).forEach(([id, k]) => { input(id).value = a[k] == null ? '' : a[k]; });
     mostrar(panel, true);
     desplazarA(panel);
   }
@@ -115,6 +123,11 @@ export function montarAlimentoNuevo(raiz) {
       const t = input(id).value.trim();
       a[k] = t === '' ? 0 : Number(t.replace(',', '.'));
     });
+    Object.entries(OPCIONALES).forEach(([id, k]) => {
+      const t = input(id).value.trim();
+      if (t !== '') a[k] = Number(t.replace(',', '.'));
+    });
+    if (!a.codigo) delete a.codigo;
     return a;
   }
 
@@ -125,7 +138,9 @@ export function montarAlimentoNuevo(raiz) {
       return alert(`Ya existe "${alimento.nombre}" en la tabla.`);
     }
     if (!(alimento.porcionBase > 0)) return alert('La porción tiene que ser mayor a 0.');
-    const nums = ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra'];
+    if (alimento.codigo && !codigoValido(alimento.codigo)) return alert('El código de barras tiene que tener entre 8 y 14 números.');
+    if (alimento.codigo) alimento.codigo = codigoValido(alimento.codigo);
+    const nums = ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra', 'azucar', 'sodio'].filter(k => alimento[k] !== undefined);
     if (nums.some(k => !isFinite(alimento[k]) || alimento[k] < 0)) return alert('Revisá los valores: tienen que ser números de 0 en adelante.');
     if (alimento.kcal <= 0) return alert('Ingresá las calorías de la porción.');
 
@@ -139,7 +154,10 @@ export function montarAlimentoNuevo(raiz) {
 
     const nombre = editando;
     const payload = nombre ? { action: 'updateFood', nombre, alimento } : { action: 'addFood', alimento };
-    const ok = await conBotonOcupado(btn, 'Guardando...', () => escribirAhora(payload));
+    // Sin señal, un alimento nuevo queda en espera y ya se puede usar (las cargas van detrás en la misma cola)
+    const ok = !nombre && !navigator.onLine
+      ? encolarAlimento(alimento)
+      : await conBotonOcupado(btn, 'Guardando...', () => escribirAhora(payload));
     if (!ok) return;
     limpiar();
     mostrar(panel, false);
@@ -159,8 +177,7 @@ export function montarAlimentoNuevo(raiz) {
         aviso.textContent = `No encontré el código ${limpio} en Open Food Facts. Cargá los datos a mano desde la etiqueta.`;
         return;
       }
-      Object.entries(TEXTOS).forEach(([id, k]) => { if (p[k] !== undefined) input(id).value = p[k]; });
-      Object.entries(NUMEROS).forEach(([id, k]) => { if (p[k] !== undefined) input(id).value = p[k]; });
+      Object.entries({ ...TEXTOS, ...NUMEROS, ...OPCIONALES }).forEach(([id, k]) => { if (p[k] !== undefined) input(id).value = p[k]; });
       aviso.textContent = 'Datos de Open Food Facts cada 100 g. Revisalos contra la etiqueta antes de guardar.';
     } catch (err) {
       aviso.textContent = 'No se pudo consultar Open Food Facts (¿sin conexión?). Cargá los datos a mano.';
@@ -172,8 +189,18 @@ export function montarAlimentoNuevo(raiz) {
     if (codigo) await completarDesdeCodigo(codigo);
   }
 
+  // Código escaneado desde el buscador que no está en la tabla: formulario nuevo con los datos del producto
+  async function desdeCodigo(codigo) {
+    limpiar();
+    mostrar(panel, true);
+    input('aCodigo').value = codigo;
+    desplazarA(panel);
+    await completarDesdeCodigo(codigo);
+  }
+
   delegar(raiz, 'click', { abrir, guardar, escanear });
   escuchar('datos', actualizarSugerencias);
   escuchar('abrir-alimento-nuevo', abrir);
   escuchar('editar-alimento', abrirEdicion);
+  escuchar('alimento-desde-codigo', desdeCodigo);
 }

@@ -78,3 +78,13 @@ Funciones para ejecutar a mano desde el editor:
 Si un cambio del script usa un permiso nuevo de Google (por ejemplo, enviar mails), el orden es: `npm run gas:push`, ejecutar desde el editor la función que lo usa y aceptar el permiso, y recién después `npm run gas:deploy`. Así la API publicada no queda esperando una autorización.
 
 Clave de acceso (opcional): en el editor, Configuración del proyecto → Propiedades del script → `CLAVE_APP`. Si existe, la app la pide una vez por teléfono.
+
+## Columnas que agrega el Apps Script
+
+- **Tabla de Alimentos:** `Código de barras`, `Azúcares` y `Sodio (mg)` se crean solas al final del encabezado la primera vez que se guarda uno de esos datos. Si ya existen (con esos nombres), se usan.
+- **Pestañas de registro:** la hora de cada carga va en la columna **L**, solo si su encabezado (fila 11) está vacío o dice `Hora` y la columna no tiene otros datos. Si L ya se usa para otra cosa, la hora no se guarda y no se toca nada.
+- **Historial:** se suma la columna `Hora` (K).
+
+## Carga desde una foto
+
+En la hoja de agregar, "📷 Cargar desde una foto" da un pedido para copiar en Gemini (u otra IA) junto con la foto. La respuesta es un CSV (`alimento;gramos;kcal;proteinas;carbos;grasas;fibra`, valores para la cantidad del plato) que se pega o se sube, y cada fila se carga como un plato. La app no se conecta con Gemini ni guarda ninguna clave.

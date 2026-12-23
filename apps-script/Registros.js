@@ -1,5 +1,5 @@
 // Día actual de cada usuario: resumen, registros y escrituras sobre la pestaña de registro.
-// Solo se escriben comida, alimento y cantidad: kcal y macros los calculan las fórmulas de la planilla.
+// Solo se escriben comida, alimento, cantidad y hora: kcal y macros los calculan las fórmulas de la planilla.
 
 // opciones.alimentos === false: no lee ni devuelve la Tabla de Alimentos (respuesta más liviana)
 function getData(usuario, opciones) {
@@ -24,7 +24,8 @@ function leerResumen(shReg) {
 
 function leerRegistros(shReg) {
   const lastRow = Math.max(shReg.getLastRow(), FILA_INICIO_CARGA);
-  const valores = shReg.getRange(FILA_INICIO_CARGA, COL_COMIDA, lastRow - FILA_INICIO_CARGA + 1, 10).getValues();
+  const valores = shReg.getRange(FILA_INICIO_CARGA, COL_COMIDA, lastRow - FILA_INICIO_CARGA + 1, COL_HORA - COL_COMIDA + 1).getValues();
+  const conHora = columnaHoraEnUso(shReg);
   const registros = [];
   valores.forEach((r, i) => {
     if (!r[1] || String(r[1]).trim() === '') return;
@@ -37,10 +38,41 @@ function leerRegistros(shReg) {
       proteinas: Number(r[6]) || 0,
       carbos: Number(r[7]) || 0,
       grasas: Number(r[8]) || 0,
-      fibra: Number(r[9]) || 0
+      fibra: Number(r[9]) || 0,
+      hora: conHora ? horaComoTexto(r[COL_HORA - COL_COMIDA]) : ''
     });
   });
   return registros;
+}
+
+// "08:15" (la celda puede venir como texto o como fecha si alguien la editó a mano)
+function horaComoTexto(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, ZONA_HORARIA, 'HH:mm');
+  const s = String(v || '').trim();
+  return /^\d{1,2}:\d{2}$/.test(s) ? s : '';
+}
+
+// La columna de hora ya es nuestra (su encabezado dice "Hora")
+function columnaHoraEnUso(shReg) {
+  return String(shReg.getRange(FILA_ENCABEZADO_CARGA, COL_HORA).getValue()).trim() === TITULO_HORA;
+}
+
+// La columna de hora se puede usar: es nuestra, o está totalmente vacía (y entonces se le pone el encabezado)
+function columnaHoraDisponible(shReg) {
+  if (columnaHoraEnUso(shReg)) return true;
+  if (String(shReg.getRange(FILA_ENCABEZADO_CARGA, COL_HORA).getValue()).trim() !== '') return false;
+  const n = Math.max(shReg.getLastRow(), FILA_INICIO_CARGA) - FILA_INICIO_CARGA + 1;
+  const vacia = shReg.getRange(FILA_INICIO_CARGA, COL_HORA, n, 1).getValues().every(r => String(r[0]).trim() === '');
+  if (!vacia) return false;
+  shReg.getRange(FILA_ENCABEZADO_CARGA, COL_HORA).setValue(TITULO_HORA);
+  return true;
+}
+
+function escribirHora(shReg, fila, hora) {
+  const h = horaComoTexto(hora);
+  if (!h || !columnaHoraDisponible(shReg)) return;
+  shReg.getRange(fila, COL_HORA).setNumberFormat('@');
+  shReg.getRange(fila, COL_HORA).setValue(h);
 }
 
 function escribirRegistro(shReg, fila, comida, alimento, cantidad) {
@@ -56,9 +88,11 @@ function filaDeRegistro(rowIndex) {
   return fila;
 }
 
-function addEntry(usuario, comida, alimento, cantidad) {
+function addEntry(usuario, comida, alimento, cantidad, hora) {
   const shReg = getSheetForUser(usuario);
-  escribirRegistro(shReg, primeraFilaVacia(shReg, 30), comida, alimento, Number(cantidad));
+  const fila = primeraFilaVacia(shReg, 30);
+  escribirRegistro(shReg, fila, comida, alimento, Number(cantidad));
+  escribirHora(shReg, fila, hora);
   SpreadsheetApp.flush();
   return getData(usuario, { alimentos: false });
 }
@@ -86,17 +120,20 @@ function deleteEntry(usuario, rowIndex) {
   const fila = filaDeRegistro(rowIndex);
   const shReg = getSheetForUser(usuario);
   [COL_COMIDA, COL_ALIMENTO, COL_CANTIDAD].forEach(col => shReg.getRange(fila, col).clearContent());
+  if (columnaHoraEnUso(shReg)) shReg.getRange(fila, COL_HORA).clearContent();
   SpreadsheetApp.flush();
   return getData(usuario, { alimentos: false });
 }
 
 // Plato completo cargado a mano: se agrega a la Tabla de Alimentos (si no existe) y se registra como 1 porción
-function addManualDish(usuario, comida, nombrePlato, kcal, proteinas, carbos, grasas, fibra) {
+function addManualDish(usuario, comida, nombrePlato, kcal, proteinas, carbos, grasas, fibra, hora) {
   const nombre = String(nombrePlato || '').trim();
   if (!nombre) throw new Error('Ingresá un nombre para el plato.');
   const shReg = getSheetForUser(usuario);
   agregarPlatoATabla(nombre, kcal, proteinas, carbos, grasas, fibra);
-  escribirRegistro(shReg, primeraFilaVacia(shReg, 50), comida, nombre, 1);
+  const fila = primeraFilaVacia(shReg, 50);
+  escribirRegistro(shReg, fila, comida, nombre, 1);
+  escribirHora(shReg, fila, hora);
   SpreadsheetApp.flush();
   return getData(usuario);
 }

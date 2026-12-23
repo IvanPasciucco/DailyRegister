@@ -19,5 +19,40 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Agregar comida",
+      "short_name": "Agregar",
+      "url": "./index.html?accion=agregar",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Anotar peso",
+      "short_name": "Peso",
+      "url": "./index.html?accion=peso",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Ver progreso",
+      "short_name": "Progreso",
+      "url": "./index.html?vista=progreso",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

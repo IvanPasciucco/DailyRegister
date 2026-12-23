@@ -13,6 +13,9 @@ import { encolarAlta } from '../servicios/cola.js';
 import { diaAnteriorConDatos, itemsParaRepetir } from '../servicios/historial.js';
 import { montarPlatoManual } from './platoManual.js';
 import { montarAlimentoNuevo } from './alimentoNuevo.js';
+import { montarImportarFoto } from './importarFoto.js';
+import { abrirEscaner } from './escaner.js';
+import { codigoValido } from '../servicios/openfoodfacts.js';
 
 const avisoInvalido = (malos) => `<div class="aviso-invalido" style="margin-top:0;">⚠ Este alimento tiene mal cargado: <b>${esc(malos.join(', '))}</b>.` +
   `<button type="button" class="btn-corregir" data-accion="corregir">Corregir ahora</button></div>`;
@@ -33,7 +36,10 @@ const plantilla = () => `
   <div id="panelCombos" class="panel" style="display:none; margin-top:4px;"></div>
 
   <label for="buscador">Buscar y elegir alimento</label>
-  <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." autocomplete="off">
+  <div class="fila-buscador">
+    <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." autocomplete="off">
+    <button type="button" class="btn-escanear" id="btnEscanearBuscar" data-accion="escanear" aria-label="Escanear código de barras" title="Escanear código de barras">📷</button>
+  </div>
   <div class="resultados" id="resultados"></div>
   <div class="seleccion vacia" id="seleccion"></div>
 
@@ -55,6 +61,7 @@ const plantilla = () => `
   <button type="button" class="btn-add" id="btnAdd" data-accion="guardar">+ Agregar al registro</button>
 
   <div class="zona-extra">
+    <div id="zonaFoto"></div>
     <div id="zonaPlatoManual"></div>
     <div id="zonaAlimentoNuevo"></div>
   </div>
@@ -309,6 +316,19 @@ export function montarAgregar(raiz) {
     emitir('agregado');
   }
 
+  // ---------- Código de barras ----------
+
+  // Si el producto ya está en la tabla (con su código) se elige directo; si no, se ofrece darlo de alta
+  async function escanearCodigo() {
+    const leido = await abrirEscaner();
+    if (!leido) return;
+    const codigo = codigoValido(leido);
+    if (!codigo) return alert('El código de barras tiene que tener entre 8 y 14 números.');
+    const a = estado.alimentos.find(x => x.codigo && codigoValido(x.codigo) === codigo);
+    if (a) return elegir(a.nombre, { defecto: true });
+    if (confirm(`El código ${codigo} no está en la tabla. ¿Lo agregás como alimento nuevo?`)) emitir('alimento-desde-codigo', codigo);
+  }
+
   // ---------- Eventos ----------
 
   delegar(raiz, 'click', {
@@ -332,7 +352,8 @@ export function montarAgregar(raiz) {
     combo: (el) => usarCombo(Number(el.dataset.indice)),
     verCombos,
     borrarCombo: (el) => borrarCombo(Number(el.dataset.indice)),
-    repetirAyer
+    repetirAyer,
+    escanear: escanearCodigo
   });
 
   buscador.addEventListener('input', renderResultados);
@@ -361,6 +382,7 @@ export function montarAgregar(raiz) {
   selComida.value = comidaPorHora();
   renderSeleccion();
   renderOtro();
+  montarImportarFoto(q('#zonaFoto'), () => selComida.value);
   montarPlatoManual(q('#zonaPlatoManual'), () => selComida.value);
   montarAlimentoNuevo(q('#zonaAlimentoNuevo'));
 }

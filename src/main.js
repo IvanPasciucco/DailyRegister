@@ -20,6 +20,7 @@ import { montarCalendario } from './componentes/calendario.js';
 import { montarPeso } from './componentes/peso.js';
 import { montarHojaEditar } from './componentes/hojaEditar.js';
 import { montarMas } from './componentes/mas.js';
+import { montarProgresoMes } from './componentes/progresoMes.js';
 import { montarNavegacion } from './navegacion.js';
 
 let swRegistro = null;
@@ -76,6 +77,7 @@ export function iniciar() {
   montarResumen($('tarjetaResumen'));
   montarAgregar($('tarjetaAgregar'));
   montarCargadoHoy($('tarjetaCargado'));
+  montarProgresoMes($('tarjetaMes'));
   montarHistorial($('tarjetaHistorial'));
   montarCalendario($('tarjetaCalendario'));
   montarPeso($('tarjetaPeso'));

@@ -76,5 +76,15 @@ export function montarNavegacion() {
 
   let guardada = '';
   try { guardada = sessionStorage.getItem('vista') || ''; } catch { /* sin almacenamiento */ }
+  // Accesos directos del ícono (manifest): ?accion=agregar | peso, ?vista=progreso
+  const params = new URLSearchParams(location.search);
+  const accion = params.get('accion');
+  if (params.get('vista') && VISTAS.includes(params.get('vista'))) guardada = params.get('vista');
+  if (accion === 'peso') guardada = 'peso';
+  if (accion || params.get('vista')) {
+    try { history.replaceState(history.state, '', location.pathname); } catch { /* sin history */ }
+  }
   mostrarVista(guardada);
+  if (accion === 'agregar') abrirHoja();
+  if (accion === 'peso') setTimeout(() => { const i = $('pesoInput'); if (i) i.focus(); }, 300);
 }
