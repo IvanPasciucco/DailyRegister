@@ -253,9 +253,11 @@ describe('app', () => {
 
     cambiar($('comida'), 'Cena');
     const antes = b.vivas().length;
+    // Puede haber algo en Cena de pruebas anteriores (la comida por defecto depende de la hora): se cuenta la diferencia
+    const cenaAntes = b.vivas().filter(f => f.comida === 'Cena').length;
     tocar(document.querySelector('.fav-chip.combo'));
     for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
-    expect(b.vivas().filter(f => f.comida === 'Cena')).toHaveLength(combos[0].items.length);
+    expect(b.vivas().filter(f => f.comida === 'Cena')).toHaveLength(cenaAntes + combos[0].items.length);
     expect(b.vivas()).toHaveLength(antes + combos[0].items.length);
 
     tocar($('linkCombos'));
