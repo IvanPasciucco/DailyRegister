@@ -53,3 +53,18 @@ function primeraFilaVacia(shReg, margen) {
   }
   return maxCheck + 1;
 }
+
+// Texto para escribir en la planilla: recortado y sin interpretarse como fórmula.
+// Un texto que empieza con = + - @ se guardaría como fórmula (por ejemplo un nombre escrito a mano
+// o devuelto por Gemini): con el apóstrofo adelante Sheets lo guarda como texto y no lo muestra.
+function textoSeguro(v, max) {
+  const s = String(v == null ? '' : v).trim().slice(0, max || 100);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+// Número válido entre minimo y maximo, o error con el nombre del campo
+function numeroEnRango(v, minimo, maximo, campo) {
+  const n = Number(v);
+  if (!isFinite(n) || n < minimo || n > maximo) throw new Error('Valor inválido en ' + campo + '.');
+  return n;
+}

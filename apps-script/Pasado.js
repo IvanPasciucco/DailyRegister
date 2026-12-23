@@ -32,7 +32,7 @@ function addPastEntry(usuario, fecha, comida, alimento, cantidad) {
   const user = usuarioValido(usuario);
   const f = validarFechaPasada(fecha);
   const cant = Number(cantidad);
-  if (!(cant > 0)) throw new Error('La cantidad tiene que ser mayor a 0.');
+  if (!(cant > 0) || cant > 10000) throw new Error('La cantidad tiene que ser mayor a 0.');
   const a = leerAlimentos().find(x => x.nombre === String(alimento || '').trim());
   if (!a) throw new Error('No se encontró "' + alimento + '" en la tabla.');
   if (a.invalido) throw new Error('"' + a.nombre + '" tiene datos mal cargados: corregilo antes.');
@@ -42,7 +42,7 @@ function addPastEntry(usuario, fecha, comida, alimento, cantidad) {
   const sh = getHistorialSheet();
   if (String(sh.getRange(1, COL_ORIGEN_HISTORIAL).getValue()).trim() === '') sh.getRange(1, COL_ORIGEN_HISTORIAL).setValue('Origen');
   sh.getRange(sh.getLastRow() + 1, 1, 1, COL_ORIGEN_HISTORIAL)
-    .setValues([[f, user, String(comida || 'Otros'), a.nombre, cant, r(a.kcal), r(a.proteinas), r(a.carbos), r(a.grasas), r(a.fibra), '', 'app']]);
+    .setValues([[f, user, textoSeguro(comida || 'Otros', 30), textoSeguro(a.nombre), cant, r(a.kcal), r(a.proteinas), r(a.carbos), r(a.grasas), r(a.fibra), '', 'app']]);
   SpreadsheetApp.flush();
   return getHistorial(user, DIAS_PASADOS_EDITABLES);
 }
@@ -62,7 +62,7 @@ function updatePastEntry(usuario, fila, esperado, cantidad, comida) {
   } else {
     sh.getRange(p.n, 5).setValue(cant);
   }
-  if (comida) sh.getRange(p.n, 3).setValue(String(comida));
+  if (comida) sh.getRange(p.n, 3).setValue(textoSeguro(comida, 30));
   SpreadsheetApp.flush();
   return getHistorial(user, DIAS_PASADOS_EDITABLES);
 }

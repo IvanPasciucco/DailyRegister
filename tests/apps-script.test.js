@@ -146,7 +146,7 @@ const ctx = {
       };
     }
   },
-  __props: {},
+  __props: { CLAVE_APP: 'prueba' },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => JSON.parse(s) }) },
   Utilities: {
@@ -172,8 +172,8 @@ const ctx = {
   console
 };
 
-const get = (params) => ctx.doGet({ parameter: params });
-const post = (body) => ctx.doPost({ postData: { contents: JSON.stringify(body) } });
+const get = (params) => ctx.doGet({ parameter: { clave: 'prueba', ...params } });
+const post = (body) => ctx.doPost({ postData: { contents: JSON.stringify({ clave: 'prueba', ...body }) } });
 const leerComidas = () => regSole.getRange(12, 2, 30, 1).getValues().map(r => r[0]);
 
 beforeAll(() => {
@@ -498,14 +498,43 @@ describe('apps script', () => {
     expect(ctx.__drive.carpetas).toHaveLength(2);
   });
 
-  it('clave: opcional, y cuando existe se exige en GET y POST', () => {
-    expect(get({ usuario: 'Sole' }).ok).toBe(true);
+  it('clave: sin CLAVE_APP configurada no responde; con clave se exige en GET y POST', () => {
+    delete ctx.__props.CLAVE_APP;
+    expect(get({ usuario: 'Sole' }).error).toContain('Falta configurar CLAVE_APP');
+    expect(post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: 120 }).error).toContain('Falta configurar CLAVE_APP');
+    expect(post({ action: 'analizarComida', usuario: 'Sole', texto: 'x' }).error).toContain('Falta configurar CLAVE_APP');
     ctx.__props.CLAVE_APP = 'secreta';
-    expect(get({ usuario: 'Sole' }).error).toBe('CLAVE_INVALIDA');
+    expect(get({ usuario: 'Sole', clave: '' }).error).toBe('CLAVE_INVALIDA');
+    expect(get({ usuario: 'Sole' }).error).toBe('CLAVE_INVALIDA');   // la de las pruebas ya no sirve
     expect(get({ usuario: 'Sole', clave: 'secreta' }).ok).toBe(true);
     const r = post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: 120, clave: 'otra' });
     expect(r.error).toBe('CLAVE_INVALIDA');
     expect(leerComidas()).not.toContain('Cena');
     expect(post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: 120, clave: 'secreta' }).ok).toBe(true);
+    ctx.__props.CLAVE_APP = 'prueba';
+  });
+
+  it('nada de lo que llega se guarda como fórmula, y se rechazan cantidades absurdas', () => {
+    let r = post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: '=IMPORTXML("http://x";"//a")', estado: '+cmd', medidaCasera: '@x', porcionBase: 100, kcal: 10 } });
+    expect(r.ok).toBe(true);
+    const enTabla = alim.getRange(1, 1, alim.getLastRow(), 16).getValues().flat().filter(v => typeof v === 'string');
+    expect(enTabla).toContain("'=IMPORTXML(\"http://x\";\"//a\")");
+    expect(enTabla).toContain("'+cmd");
+    expect(enTabla).toContain("'@x");
+    expect(enTabla.some(v => /^[=+@]/.test(v))).toBe(false);
+
+    post({ action: 'addEntry', usuario: 'Sole', comida: '=1+1', alimento: '-2+3', cantidad: 50 });
+    const col = (c) => regSole.getRange(12, c, 40, 1).getValues().map(x => x[0]);
+    expect(col(2)).toContain("'=1+1");
+    expect(col(3)).toContain("'-2+3");
+    r = post({ action: 'addManualDish', usuario: 'Sole', comida: 'Cena', nombrePlato: '=HYPERLINK("x")', kcal: 100, proteinas: 10, carbos: 10, grasas: 1 });
+    expect(r.ok).toBe(true);
+    expect(col(3)).toContain("'=HYPERLINK(\"x\")");
+
+    expect(post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: -5 }).error).toContain('cantidad');
+    expect(post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: 'abc' }).error).toContain('cantidad');
+    expect(post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: '', cantidad: 5 }).error).toContain('alimento');
+    expect(post({ action: 'addManualDish', usuario: 'Sole', comida: 'Cena', nombrePlato: 'X', kcal: -100 }).error).toContain('kcal');
+    expect(post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: 'x'.repeat(101), porcionBase: 100, kcal: 1 } }).error).toContain('largo');
   });
 });

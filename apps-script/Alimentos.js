@@ -91,12 +91,13 @@ function validarAlimento(alimento) {
   const a = alimento || {};
   const nombre = String(a.nombre || '').trim();
   if (!nombre) throw new Error('Ingresá el nombre del alimento.');
+  if (nombre.length > 100) throw new Error('El nombre es demasiado largo (máximo 100 caracteres).');
   const porcion = Number(a.porcionBase);
-  if (!(porcion > 0)) throw new Error('La porción tiene que ser mayor a 0.');
+  if (!(porcion > 0) || porcion > 10000) throw new Error('La porción tiene que ser mayor a 0.');
   const valores = {};
   MACROS.forEach(k => {
     const n = Number(a[k] === '' || a[k] == null ? 0 : a[k]);
-    if (!isFinite(n) || n < 0) throw new Error('Valor inválido en ' + k + '.');
+    if (!isFinite(n) || n < 0 || n > 10000) throw new Error('Valor inválido en ' + k + '.');
     valores[k] = n;
   });
   // Opcionales: azúcar (g) y sodio (mg) por porción, y código de barras (solo números)
@@ -159,11 +160,11 @@ function addFood(usuario, alimento) {
 
   const fila = new Array(enc.ancho).fill('');
   const poner = (idx, v) => { if (idx !== -1) fila[idx] = v; };
-  poner(enc.idxCat, String(a.categoria || 'Agregados desde la app').trim());
-  poner(enc.idxNom, nombre);
-  poner(enc.idxEst, String(a.estado || '').trim());
+  poner(enc.idxCat, textoSeguro(a.categoria || 'Agregados desde la app'));
+  poner(enc.idxNom, textoSeguro(nombre));
+  poner(enc.idxEst, textoSeguro(a.estado));
   poner(enc.idxPor, porcion);
-  poner(enc.idxCas, String(a.medidaCasera || '').trim());
+  poner(enc.idxCas, textoSeguro(a.medidaCasera));
   poner(enc.idxKcal, valores.kcal);
   poner(enc.idxProt, valores.proteinas);
   poner(enc.idxCarb, valores.carbos);
@@ -193,9 +194,9 @@ function updateFood(usuario, nombre, alimento) {
   if (fila === -1) throw new Error('No se encontró "' + v.nombre + '" en la tabla.');
 
   const poner = (idx, valor) => { if (idx !== -1) t.sh.getRange(fila + 1, idx + 1).setValue(valor); };
-  if (v.a.estado != null) poner(enc.idxEst, String(v.a.estado).trim());
-  if (v.a.categoria != null) poner(enc.idxCat, String(v.a.categoria).trim());
-  if (v.a.medidaCasera != null) poner(enc.idxCas, String(v.a.medidaCasera).trim());
+  if (v.a.estado != null) poner(enc.idxEst, textoSeguro(v.a.estado));
+  if (v.a.categoria != null) poner(enc.idxCat, textoSeguro(v.a.categoria));
+  if (v.a.medidaCasera != null) poner(enc.idxCas, textoSeguro(v.a.medidaCasera));
   poner(enc.idxPor, v.porcion);
   poner(enc.idxKcal, v.valores.kcal);
   poner(enc.idxProt, v.valores.proteinas);
@@ -217,7 +218,7 @@ function agregarPlatoATabla(nombre, kcal, proteinas, carbos, grasas, fibra) {
     .some(r => String(r[2] || '').trim().toLowerCase() === nombre.toLowerCase()); // columna C = Alimento
   if (existe) return;
   const nuevaFila = [
-    'Platos Manuales', nombre, 'Plato completo', 1, '1 plato / porción',
+    'Platos Manuales', textoSeguro(nombre), 'Plato completo', 1, '1 plato / porción',
     Number(kcal) || 0, Number(proteinas) || 0, Number(carbos) || 0, Number(grasas) || 0, Number(fibra) || 0,
     'Carga manual'
   ];
