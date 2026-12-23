@@ -58,7 +58,7 @@ function archivarDia() {
 // Últimos N días guardados del usuario (sin incluir hoy), del más reciente al más viejo
 function getHistorial(usuario, dias) {
   const user = usuarioValido(usuario);
-  const n = Math.min(Math.max(Number(dias) || 7, 1), 60);
+  const n = Math.min(Math.max(Number(dias) || 7, 1), 120);
   const desde = fechaArgentina(n * 24);
   const meta = leerResumen(getSheetForUser(user)).meta;
 

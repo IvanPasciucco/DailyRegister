@@ -72,9 +72,9 @@ function leerAlimentos() {
   return alimentos;
 }
 
-// Agrega un alimento ubicando cada valor según los encabezados.
-// Los valores se escriben como números (evita que "4.2" se convierta en fecha).
-function addFood(usuario, alimento) {
+// Valida los datos de un alimento que llegan de la app. Los valores quedan como números
+// (evita que "4.2" se convierta en fecha en una planilla en español).
+function validarAlimento(alimento) {
   const a = alimento || {};
   const nombre = String(a.nombre || '').trim();
   if (!nombre) throw new Error('Ingresá el nombre del alimento.');
@@ -86,14 +86,27 @@ function addFood(usuario, alimento) {
     if (!isFinite(n) || n < 0) throw new Error('Valor inválido en ' + k + '.');
     valores[k] = n;
   });
+  return { a: a, nombre: nombre, porcion: porcion, valores: valores };
+}
 
+const normalizarNombre = (s) => String(s || '').trim().toLowerCase();
+
+function tablaConEncabezado() {
   const sh = hojaAlimentos();
   const todo = sh.getDataRange().getValues();
   const enc = leerEncabezadoAlimentos(todo);
   if (!enc) throw new Error('No se encontró el encabezado de "' + SHEET_ALIMENTOS + '".');
+  return { sh: sh, todo: todo, enc: enc };
+}
 
-  const normalizar = (s) => String(s || '').trim().toLowerCase();
-  if (todo.slice(enc.fila + 1).some(r => normalizar(r[enc.idxNom]) === normalizar(nombre))) {
+// Agrega un alimento ubicando cada valor según los encabezados
+function addFood(usuario, alimento) {
+  const v = validarAlimento(alimento);
+  const a = v.a, nombre = v.nombre, porcion = v.porcion, valores = v.valores;
+  const t = tablaConEncabezado();
+  const sh = t.sh, todo = t.todo, enc = t.enc;
+
+  if (todo.slice(enc.fila + 1).some(r => normalizarNombre(r[enc.idxNom]) === normalizarNombre(nombre))) {
     throw new Error('Ya existe un alimento llamado "' + nombre + '".');
   }
 
@@ -111,6 +124,32 @@ function addFood(usuario, alimento) {
   poner(enc.idxFib, valores.fibra);
 
   sh.getRange(sh.getLastRow() + 1, 1, 1, fila.length).setValues([fila]);
+  SpreadsheetApp.flush();
+  return getData(usuario);
+}
+
+// Corrige los datos de un alimento existente (no el nombre: lo usan los registros y el historial).
+// Escribe celda por celda para no tocar otras columnas de la fila (por ejemplo, Micros).
+function updateFood(usuario, nombre, alimento) {
+  const v = validarAlimento(Object.assign({}, alimento, { nombre: nombre }));
+  const t = tablaConEncabezado();
+  const enc = t.enc;
+  let fila = -1;
+  for (let i = enc.fila + 1; i < t.todo.length; i++) {
+    if (normalizarNombre(t.todo[i][enc.idxNom]) === normalizarNombre(v.nombre)) { fila = i; break; }
+  }
+  if (fila === -1) throw new Error('No se encontró "' + v.nombre + '" en la tabla.');
+
+  const poner = (idx, valor) => { if (idx !== -1) t.sh.getRange(fila + 1, idx + 1).setValue(valor); };
+  if (v.a.estado != null) poner(enc.idxEst, String(v.a.estado).trim());
+  if (v.a.categoria != null) poner(enc.idxCat, String(v.a.categoria).trim());
+  if (v.a.medidaCasera != null) poner(enc.idxCas, String(v.a.medidaCasera).trim());
+  poner(enc.idxPor, v.porcion);
+  poner(enc.idxKcal, v.valores.kcal);
+  poner(enc.idxProt, v.valores.proteinas);
+  poner(enc.idxCarb, v.valores.carbos);
+  poner(enc.idxGras, v.valores.grasas);
+  poner(enc.idxFib, v.valores.fibra);
   SpreadsheetApp.flush();
   return getData(usuario);
 }

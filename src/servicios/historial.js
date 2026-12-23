@@ -1,5 +1,5 @@
 // Historial de días cerrados (pestaña "Historial" de la planilla) y cálculos sobre él
-import { DIAS_HISTORIAL, DIAS_RACHA } from '../config.js';
+import { DIAS_CALENDARIO, DIAS_HISTORIAL, DIAS_RACHA } from '../config.js';
 import { estado, emitir, historialDelUsuario } from '../estado.js';
 import { leerJSON, guardarJSON } from '../lib/almacen.js';
 import { hoyISO, isoHaceDias } from '../lib/fechas.js';
@@ -30,7 +30,7 @@ export async function cargarHistorial() {
   const usuario = estado.usuario;
   estado.historialPedido = usuario;
   try {
-    const h = await apiGetHistorial(usuario, DIAS_RACHA);
+    const h = await apiGetHistorial(usuario, DIAS_CALENDARIO);
     if (usuario !== estado.usuario) return;
     if (!h || !Array.isArray(h.dias)) {
       // El Apps Script viejo ignora el parámetro y devuelve el día actual

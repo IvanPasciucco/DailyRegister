@@ -28,3 +28,8 @@ const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
 const HORAS_CORTE = 6;
 
 const MACROS = ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra'];
+
+// Recordatorio por mail (Recordatorio.js): hora en Argentina y enlace a la app.
+// Los mails no van en el código (es público): Propiedades del script EMAIL_SOLE y EMAIL_IVAN.
+const HORA_RECORDATORIO = 22;
+const URL_APP = 'https://ivanpasciucco.github.io/DailyRegister/';

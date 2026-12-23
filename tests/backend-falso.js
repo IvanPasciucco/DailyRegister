@@ -98,10 +98,16 @@ export function crearBackend() {
       case 'addFood':
         b.alimentos.push({ ...p.alimento });
         break;
+      case 'updateFood': {
+        const a = b.alimentos.find(x => x.nombre === p.nombre);
+        if (!a) return { ok: false, error: 'No se encontró "' + p.nombre + '" en la tabla.' };
+        Object.assign(a, p.alimento, { nombre: p.nombre });
+        break;
+      }
       default:
         return { ok: false, error: 'Acción no reconocida: ' + p.action };
     }
-    return { ok: true, data: datos(p.action === 'addManualDish' || p.action === 'addFood') };
+    return { ok: true, data: datos(['addManualDish', 'addFood', 'updateFood'].includes(p.action)) };
   }
 
   function get(u) {

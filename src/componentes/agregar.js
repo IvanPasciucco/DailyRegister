@@ -1,6 +1,6 @@
 // Tarjeta "Agregar alimento": comida, repetir de ayer, chips (combos y favoritos), buscador,
 // cantidad por gramos o unidades, vista previa y guardado. Adentro monta el plato manual y el alimento nuevo.
-import { ORDEN_COMIDAS } from '../config.js';
+import { NOMBRE_VISIBLE, ORDEN_COMIDAS, USUARIOS } from '../config.js';
 import { estado, escuchar, emitir } from '../estado.js';
 import { delegar, mostrar, visible, confirmarEnBoton, desplazarA } from '../lib/dom.js';
 import { comidaPorHora, fechaLarga, isoHaceDias } from '../lib/fechas.js';
@@ -13,9 +13,13 @@ import { encolarAlta } from '../servicios/cola.js';
 import { diaAnteriorConDatos, itemsParaRepetir } from '../servicios/historial.js';
 import { montarPlatoManual } from './platoManual.js';
 import { montarAlimentoNuevo } from './alimentoNuevo.js';
+import { montarReceta } from './receta.js';
 
-const avisoInvalido = (malos) => `<div class="aviso-invalido" style="margin-top:0;">⚠ Este alimento tiene mal cargado: <b>${esc(malos.join(', '))}</b>. ` +
-  `Corregilo en "Tabla de Alimentos" (formato Número y decimales con coma, ej. 4,2).</div>`;
+const avisoInvalido = (malos) => `<div class="aviso-invalido" style="margin-top:0;">⚠ Este alimento tiene mal cargado: <b>${esc(malos.join(', '))}</b>.` +
+  `<button type="button" class="btn-corregir" data-accion="corregir">Corregir ahora</button></div>`;
+
+// El otro usuario (para "cargar también para...")
+const otroUsuario = () => USUARIOS.find(u => u !== estado.usuario);
 
 const plantilla = () => `
   <h2><span class="icono" aria-hidden="true">➕</span>Agregar alimento</h2>
@@ -48,10 +52,12 @@ const plantilla = () => `
 
   <div class="preview" id="previewBox"></div>
 
+  <label class="check-ambos"><input type="checkbox" id="paraAmbos"> También cargarlo para <span id="nombreOtro"></span></label>
   <button type="button" class="btn-add" id="btnAdd" data-accion="guardar">+ Agregar al registro</button>
 
   <div class="zona-extra">
     <div id="zonaPlatoManual"></div>
+    <div id="zonaReceta"></div>
     <div id="zonaAlimentoNuevo"></div>
   </div>
 `;
@@ -90,7 +96,10 @@ export function montarAgregar(raiz) {
     box.classList.toggle('vacia', !a);
     box.innerHTML = a
       ? `<span>Elegido: <b>${esc(a.nombre)}</b> <span class="texto-suave">(${esc(a.estado)})</span></span>
-         <button type="button" data-accion="quitar" aria-label="Quitar">✕</button>`
+         <span class="seleccion-acciones">
+           <button type="button" data-accion="corregir" aria-label="Corregir los datos del alimento" title="Corregir datos">✏️</button>
+           <button type="button" data-accion="quitar" aria-label="Quitar">✕</button>
+         </span>`
       : 'Buscá un alimento y tocalo en la lista';
   }
 
@@ -198,7 +207,11 @@ export function montarAgregar(raiz) {
     }
 
     registrarUso(a.nombre, modo, Number(inpCantidad.value));
-    encolarAlta({ comida, alimento: a.nombre, cantidad: gramos, preview: { cantidad: gramos + 'g', ...macrosDe(a, gramos) } });
+    const preview = { cantidad: gramos + 'g', ...macrosDe(a, gramos) };
+    encolarAlta({ comida, alimento: a.nombre, cantidad: gramos, preview });
+    const ambos = q('#paraAmbos').checked;
+    if (ambos) encolarAlta({ comida, alimento: a.nombre, cantidad: gramos, preview, usuario: otroUsuario() });
+    q('#paraAmbos').checked = false;
 
     // El formulario queda libre enseguida para cargar lo siguiente
     inpCantidad.value = modo === 'u' ? '1' : '';
@@ -206,7 +219,7 @@ export function montarAgregar(raiz) {
     buscador.value = '';
     elegido = '';
     refrescarAlimentos();
-    confirmarEnBoton(btn, 'Agregado ✓', 1200);
+    confirmarEnBoton(btn, ambos ? 'Agregado para los dos ✓' : 'Agregado ✓', 1200);
   }
 
   // ---------- Chips: combos y favoritos ----------
@@ -301,6 +314,7 @@ export function montarAgregar(raiz) {
     elegir: (el) => elegir(el.dataset.nombre),
     favorito: (el) => elegir(el.dataset.nombre, { defecto: true }),
     quitar: quitarSeleccion,
+    corregir: () => { if (elegido) emitir('editar-alimento', elegido); },
     nuevoAlimento: () => {
       const nombre = buscador.value.trim();
       buscador.value = '';
@@ -334,12 +348,19 @@ export function montarAgregar(raiz) {
   escuchar('datos', () => { refrescarAlimentos(); renderChips(); actualizarRepetirAyer(); });
   escuchar('historial', actualizarRepetirAyer);
   escuchar('preferencias', renderChips);
-  escuchar('usuario', () => { quitarSeleccion(); renderChips(); });
+  escuchar('usuario', () => { quitarSeleccion(); renderChips(); renderOtro(); });
   escuchar('dia-nuevo', () => { selComida.value = comidaPorHora(); actualizarRepetirAyer(); });
   escuchar('elegir-alimento', ({ nombre, ...opciones }) => elegir(nombre, opciones));
 
+  function renderOtro() {
+    q('#nombreOtro').textContent = NOMBRE_VISIBLE[otroUsuario()];
+    q('#paraAmbos').checked = false;
+  }
+
   selComida.value = comidaPorHora();
   renderSeleccion();
+  renderOtro();
   montarPlatoManual(q('#zonaPlatoManual'), () => selComida.value);
+  montarReceta(q('#zonaReceta'));
   montarAlimentoNuevo(q('#zonaAlimentoNuevo'));
 }

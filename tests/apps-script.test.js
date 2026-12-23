@@ -113,6 +113,7 @@ const ctx = {
   Utilities: {
     formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
   },
+  MailApp: { enviados: [], sendEmail(to, asunto, cuerpo) { this.enviados.push({ to, asunto, cuerpo }); } },
   console
 };
 
@@ -237,6 +238,39 @@ describe('apps script', () => {
     r = post({ action: 'setGoals', usuario: 'Sole', metas: { kcal: 2000, proteinas: 150, carbos: 200, grasas: 60, fibra: 30 } });
     expect(r.error).toContain('fórmulas');
     expect(regSole.get(7, 4)).toBe(140);
+  });
+
+  it('updateFood: corrige valores sin tocar el nombre ni otras columnas', () => {
+    alim.set(5, 12, 'micros del café');
+    let r = post({ action: 'updateFood', usuario: 'Sole', nombre: 'Café cortado', alimento: { porcionBase: 250, medidaCasera: '1 taza', kcal: 50, proteinas: 3.5, carbos: 4.8, grasas: 1.2, fibra: 0 } });
+    expect(r.data.alimentos.find(a => a.nombre === 'Café cortado')).toMatchObject({ invalido: false, proteinas: 3.5, carbos: 4.8, medidaCasera: '1 taza', estado: 'preparado' });
+    expect(alim.get(5, 12)).toBe('micros del café');
+    expect(typeof alim.get(5, 8)).toBe('number');
+    r = post({ action: 'updateFood', usuario: 'Sole', nombre: 'No existe', alimento: { porcionBase: 100, kcal: 1 } });
+    expect(r.error).toContain('No se encontró');
+    r = post({ action: 'updateFood', usuario: 'Sole', nombre: 'Banana', alimento: { porcionBase: 0, kcal: 1 } });
+    expect(r.error).toContain('porción');
+  });
+
+  it('recordatorio: avisa lo que falta y no manda nada si el día está completo', () => {
+    expect(ctx.mensajeRecordatorio('Sole').asunto).toContain('cargaste lo de hoy');
+    post({ action: 'addEntry', usuario: 'Ivan', comida: 'Almuerzo', alimento: 'Huevo entero', cantidad: 100 });
+    let m = ctx.mensajeRecordatorio('Ivan');
+    expect(m.cuerpo).toContain('Te faltan 157 g de proteína');
+    expect(m.cuerpo).toContain('Todavía no cargaste la cena');
+    expect(m.cuerpo).toContain('https://ivanpasciucco.github.io/DailyRegister/');
+    post({ action: 'addEntry', usuario: 'Ivan', comida: 'Cena', alimento: 'Banana', cantidad: 120 });
+    post({ action: 'setGoals', usuario: 'Ivan', metas: { kcal: 2300, proteinas: 10, carbos: 240, grasas: 70, fibra: 33 } });
+    expect(ctx.mensajeRecordatorio('Ivan')).toBeNull();
+
+    ctx.__props.EMAIL_SOLE = 'sole@ejemplo.com';
+    ctx.enviarRecordatorios();
+    expect(ctx.MailApp.enviados).toEqual([expect.objectContaining({ to: 'sole@ejemplo.com' })]);
+    delete ctx.__props.EMAIL_SOLE;
+  });
+
+  it('historial: acepta hasta 120 días', () => {
+    expect(get({ usuario: 'Sole', historial: '500' }).ok).toBe(true);
   });
 
   it('clave: opcional, y cuando existe se exige en GET y POST', () => {

@@ -223,3 +223,61 @@ body.dark .fav-chip.combo { color: var(--bg); }
 .escaner video { width: 100%; max-width: 480px; border-radius: 18px; }
 .escaner p { color: #fff; font-size: 14px; margin: 0; text-align: center; }
 .btn-cancelar-escaner { max-width: 300px; }
+
+/* Cargar también para el otro usuario */
+.check-ambos { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 14px; font-weight: 700; color: var(--text); cursor: pointer; }
+.check-ambos input { width: 22px; height: 22px; margin: 0; padding: 0; flex: none; accent-color: var(--primary); }
+
+/* Corregir un alimento */
+.btn-corregir { display: block; margin-top: 8px; border: none; border-radius: 10px; padding: 8px 12px; background: #8a4b00; color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; }
+body.dark .btn-corregir { background: #ffd8a8; color: #3a2a12; }
+.seleccion-acciones { display: flex; gap: 6px; flex: none; }
+.panel-titulo { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+
+/* Receta casera */
+.ingredientes { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ingrediente { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 12px; padding: 6px 6px 6px 12px; }
+.ingrediente-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ingrediente input.ingrediente-gramos { width: 80px; flex: none; padding: 8px 10px; text-align: right; background: var(--input); }
+
+/* Historial: comidas de un día con "Copiar a hoy" */
+.hist-comida { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 4px; border-top: 1px solid var(--border); font-size: 14px; }
+.hist-comida + .hist-item { border-top: none; }
+
+/* Tipo de día (metas de entreno o descanso) */
+.tipo-dia { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.tipo-dia:empty { display: none; }
+.chip-tipo { min-height: 36px; padding: 7px 14px; border-radius: 99px; border: 1.5px solid var(--border); background: transparent; color: var(--text); font-size: 13px; font-weight: 800; cursor: pointer; }
+.chip-tipo.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+/* Calendario mensual */
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-mes { font-size: 15px; font-weight: 800; }
+.cal-mes::first-letter { text-transform: uppercase; }
+.cal-flecha { width: 40px; height: 40px; border: none; border-radius: 12px; background: var(--primary-soft); color: var(--primary); font-size: 22px; font-weight: 800; cursor: pointer; }
+.cal-flecha:disabled { opacity: 0.35; cursor: default; }
+.cal-grilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-cab { text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); padding-bottom: 2px; }
+.cal-dia {
+  aspect-ratio: 1; border: none; border-radius: 12px; background: var(--input); color: var(--text);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; cursor: pointer;
+}
+.cal-num { font-size: 13px; font-weight: 800; line-height: 1; }
+.cal-marca { font-size: 12px; font-weight: 900; line-height: 1; min-height: 12px; }
+.cal-dia:disabled { cursor: default; }
+.cal-dia.vacio, .cal-dia.futuro { background: transparent; color: var(--muted); }
+.cal-dia.futuro { opacity: 0.45; }
+.cal-dia.ok { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--text); }
+.cal-dia.ok .cal-marca { color: var(--accent); }
+.cal-dia.parcial { background: var(--primary-soft); }
+.cal-dia.parcial .cal-marca { color: var(--primary); }
+.cal-dia.alto { background: var(--danger-soft); }
+.cal-dia.alto .cal-marca { color: var(--danger); }
+.cal-dia.hoy { box-shadow: inset 0 0 0 2px var(--primary); }
+.cal-dia.elegido { box-shadow: inset 0 0 0 2px var(--text); }
+.cal-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 12px 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cal-punto { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; font-style: normal; font-weight: 900; font-size: 11px; margin-right: 3px; vertical-align: -4px; }
+.cal-punto.ok { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--accent); }
+.cal-punto.parcial { background: var(--primary-soft); color: var(--primary); }
+.cal-punto.alto { background: var(--danger-soft); color: var(--danger); }
+#calDetalle .hist-dia { margin-top: 10px; }
