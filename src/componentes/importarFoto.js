@@ -1,12 +1,12 @@
 // Carga rápida desde una foto: la app da un prompt para Gemini (u otra IA), que devuelve un CSV con lo que
-// ve en el plato; ese CSV se pega (o se sube el archivo) y cada fila se carga como un plato con sus macros.
+// ve en el plato; ese CSV se pega (o se sube el archivo) y cada fila se carga POR GRAMOS: con el alimento de la
+// tabla si ya existe, o creándolo antes con lo que estimó la IA.
 // No hay ninguna clave ni conexión con Gemini: el paso por la IA lo hace la persona en su teléfono.
 import { estado, emitir } from '../estado.js';
 import { delegar, mostrar, visible, desplazarA } from '../lib/dom.js';
 import { esc, fmtNum, normalizarTexto } from '../lib/texto.js';
-import { horaActual } from '../lib/fechas.js';
-import { encolar, encolarAlimento } from '../servicios/cola.js';
-import { escribirAhora } from '../servicios/dia.js';
+import { encolarAlta, encolarAlimento } from '../servicios/cola.js';
+import { esValido, macrosDe, registrarUso } from '../servicios/alimentos.js';
 
 export const COLUMNAS = ['alimento', 'gramos', 'kcal', 'proteinas', 'carbos', 'grasas', 'fibra'];
 
@@ -35,13 +35,31 @@ export function leerCsvComida(texto) {
     });
     const [gramos, kcal, proteinas, carbos, grasas, fibra = 0] = nums;
     const nombre = celdas[0];
-    if (!nombre || nums.length < 5 || nums.some(n => !isFinite(n) || n < 0) || !(kcal > 0) || kcal > 5000) {
+    if (!nombre || nums.length < 5 || !(gramos > 0) || nums.some(n => !isFinite(n) || n < 0) || !(kcal > 0) || kcal > 5000) {
       errores.push(`Fila ${i + 1}: "${linea.slice(0, 60)}"`);
       return;
     }
     filas.push({ nombre: nombre.slice(0, 80), gramos, kcal, proteinas, carbos, grasas, fibra });
   });
   return { filas, errores };
+}
+
+// Qué alimento de la tabla usa cada fila. Por gramos solo sirve uno con porción en gramos (no un "plato" de
+// porción 1): si el nombre ya existe como plato, se usa "<nombre> (foto)". Si no hay ninguno, se crea.
+export function resolverFila(f, alimentos) {
+  const buscar = (n) => alimentos.find(a => normalizarTexto(a.nombre) === normalizarTexto(n));
+  for (const nombre of [f.nombre, f.nombre + ' (foto)']) {
+    const a = buscar(nombre);
+    if (!a) {
+      return {
+        nombre, existente: null,
+        crear: { nombre, estado: 'Estimado por foto', categoria: 'Agregados desde la app', porcionBase: f.gramos, kcal: f.kcal, proteinas: f.proteinas, carbos: f.carbos, grasas: f.grasas, fibra: f.fibra },
+        macros: { kcal: f.kcal, proteinas: f.proteinas, carbos: f.carbos, grasas: f.grasas }
+      };
+    }
+    if (a.porcionBase > 1 && esValido(a)) return { nombre: a.nombre, existente: a, crear: null, macros: macrosDe(a, f.gramos) };
+  }
+  return null;
 }
 
 const plantilla = () => `
@@ -56,7 +74,7 @@ const plantilla = () => `
     <textarea id="csvTexto" rows="5" placeholder="alimento;gramos;kcal;proteinas;carbos;grasas;fibra"></textarea>
     <input type="file" id="csvArchivo" accept=".csv,.txt,text/csv,text/plain">
     <div id="csvVista"></div>
-    <label class="check-ambos"><input type="checkbox" id="csvGuardarTabla"> Guardar también en la tabla de alimentos</label>
+    <div class="aviso-chico">Si un alimento ya está en la tabla se usan sus valores; si no, se agrega con lo que estimó la IA.</div>
     <button type="button" class="btn-add btn-acento" id="btnCsv" data-accion="cargar" disabled>Cargar en la comida elegida</button>
   </div>
 `;
@@ -69,10 +87,12 @@ export function montarImportarFoto(raiz, comidaActual) {
 
   function vista() {
     const r = leerCsvComida(q('#csvTexto').value);
-    filas = q('#csvTexto').value.trim() ? r.filas : [];
-    const t = filas.reduce((s, f) => ({ kcal: s.kcal + f.kcal, p: s.p + f.proteinas }), { kcal: 0, p: 0 });
+    filas = (q('#csvTexto').value.trim() ? r.filas : []).filter(f => f.gramos > 0)
+      .map(f => ({ f, res: resolverFila(f, estado.alimentos) })).filter(x => x.res);
+    const t = filas.reduce((s, x) => ({ kcal: s.kcal + x.res.macros.kcal, p: s.p + x.res.macros.proteinas }), { kcal: 0, p: 0 });
     q('#csvVista').innerHTML = !q('#csvTexto').value.trim() ? '' : `
-      ${filas.map(f => `<div class="csv-fila"><b>${esc(f.nombre)}</b> · ${fmtNum(f.gramos)} g · ${fmtNum(f.kcal)} kcal · P: ${fmtNum(f.proteinas)}g</div>`).join('')}
+      ${filas.map(({ f, res }) => `<div class="csv-fila"><b>${esc(res.nombre)}</b> · ${fmtNum(f.gramos)} g · ${fmtNum(res.macros.kcal)} kcal · P: ${fmtNum(res.macros.proteinas)}g
+        <span class="texto-suave texto-chico">${res.existente ? '(valores de la tabla)' : '(nuevo)'}</span></div>`).join('')}
       ${filas.length ? `<div class="preview" style="display:block;">Total: <b>${fmtNum(t.kcal)} kcal</b> · P: <b>${fmtNum(t.p)}g</b></div>` : ''}
       ${r.errores.length ? `<div class="aviso-invalido">No se pudieron leer ${r.errores.length === 1 ? 'esta fila' : 'estas filas'}:<br>${r.errores.map(esc).join('<br>')}</div>` : ''}`;
     q('#btnCsv').disabled = !filas.length;
@@ -83,30 +103,16 @@ export function montarImportarFoto(raiz, comidaActual) {
     catch { prompt('Copiá este pedido:', PROMPT); }
   }
 
-  async function cargar() {
+  function cargar() {
     if (!filas.length) return;
     const comida = comidaActual();
     if (!confirm(`¿Cargar ${filas.length === 1 ? '1 alimento' : filas.length + ' alimentos'} en ${comida}?`)) return;
-    const guardarTabla = q('#csvGuardarTabla').checked;
-    filas.forEach(f => {
-      const m = { kcal: f.kcal, proteinas: f.proteinas, carbos: f.carbos, grasas: f.grasas, fibra: f.fibra };
-      // Se carga como plato (sus macros tal cual, cantidad 1): no depende de que exista en la tabla
-      encolar({
-        tipo: 'add',
-        usuario: estado.usuario,
-        descripcion: f.nombre,
-        payload: { action: 'addManualDish', usuario: estado.usuario, comida, nombrePlato: f.nombre, ...m, hora: horaActual() },
-        preview: { comida, alimento: f.nombre, cantidad: '1 plato', ...m }
-      });
+    filas.forEach(({ f, res }) => {
+      // El alta del alimento nuevo va antes en la misma cola que la carga, así nunca se carga sin él
+      if (res.crear && !estado.alimentos.some(a => normalizarTexto(a.nombre) === normalizarTexto(res.nombre))) encolarAlimento(res.crear);
+      registrarUso(res.nombre, 'g', f.gramos);
+      encolarAlta({ comida, alimento: res.nombre, cantidad: f.gramos, preview: { cantidad: f.gramos + 'g', ...res.macros } });
     });
-    if (guardarTabla) {
-      for (const f of filas) {
-        if (!(f.gramos > 0) || estado.alimentos.some(a => normalizarTexto(a.nombre) === normalizarTexto(f.nombre))) continue;
-        const alimento = { nombre: f.nombre, estado: 'Estimado por foto', porcionBase: f.gramos, kcal: f.kcal, proteinas: f.proteinas, carbos: f.carbos, grasas: f.grasas, fibra: f.fibra };
-        if (navigator.onLine) { try { await escribirAhora({ action: 'addFood', alimento }); } catch { encolarAlimento(alimento); } }
-        else encolarAlimento(alimento);
-      }
-    }
     q('#csvTexto').value = '';
     q('#csvArchivo').value = '';
     vista();

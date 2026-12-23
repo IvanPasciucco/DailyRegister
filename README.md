@@ -87,4 +87,4 @@ Clave de acceso (opcional): en el editor, Configuración del proyecto → Propie
 
 ## Carga desde una foto
 
-En la hoja de agregar, "📷 Cargar desde una foto" da un pedido para copiar en Gemini (u otra IA) junto con la foto. La respuesta es un CSV (`alimento;gramos;kcal;proteinas;carbos;grasas;fibra`, valores para la cantidad del plato) que se pega o se sube, y cada fila se carga como un plato. La app no se conecta con Gemini ni guarda ninguna clave.
+En la hoja de agregar, "📷 Cargar desde una foto" da un pedido para copiar en Gemini (u otra IA) junto con la foto. La respuesta es un CSV (`alimento;gramos;kcal;proteinas;carbos;grasas;fibra`, valores para la cantidad del plato) que se pega o se sube. Cada fila se carga por gramos: con el alimento de la tabla si ya existe (y sus valores), o agregándolo antes con lo que estimó la IA. La app no se conecta con Gemini ni guarda ninguna clave.

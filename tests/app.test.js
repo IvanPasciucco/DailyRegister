@@ -485,15 +485,18 @@ describe('app', () => {
     cambiar($('comida'), 'Almuerzo');
     tocar(document.querySelector('#zonaFoto [data-accion="abrir"]'));
     const txt = $('csvTexto');
-    txt.value = 'alimento;gramos;kcal;proteinas;carbos;grasas;fibra\nMilanesa de pollo;180;380;40;20;15;1\nPuré de papa;150;140;3;24;4;2';
+    txt.value = 'alimento;gramos;kcal;proteinas;carbos;grasas;fibra\nMilanesa de pollo;180;380;40;20;15;1\nBanana;60;55;0.6;14;0.2;1.5';
     txt.dispatchEvent(new Event('input', { bubbles: true }));
     expect($('csvVista').textContent).toContain('Milanesa de pollo');
     expect($('btnCsv').disabled).toBe(false);
     tocar($('btnCsv'));
     for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
-    const filas = b.vivas().filter(f => f.comida === 'Almuerzo' && ['Milanesa de pollo', 'Puré de papa'].includes(f.alimento));
-    expect(filas).toHaveLength(2);
-    expect(b.posts.filter(x => x.action === 'addManualDish').slice(-2).every(x => x.hora)).toBe(true);
+    // Por gramos: la milanesa se crea con lo estimado (porción = 180 g); la banana usa la de la tabla
+    const filas = b.vivas().filter(f => f.comida === 'Almuerzo' && ['Milanesa de pollo', 'Banana'].includes(f.alimento));
+    expect(filas.map(f => [f.alimento, f.cantidad])).toEqual([['Milanesa de pollo', 180], ['Banana', 60]]);
+    expect(b.alimentos.find(a => a.nombre === 'Milanesa de pollo')).toMatchObject({ porcionBase: 180, kcal: 380 });
+    expect(b.alimentos.filter(a => a.nombre === 'Banana')).toHaveLength(1);
+    expect($('csvVista').textContent).toBe('');
   });
 
   it('plan de mañana: se arma desde Más y suma totales', () => {
