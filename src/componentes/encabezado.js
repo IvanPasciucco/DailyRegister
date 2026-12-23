@@ -7,7 +7,10 @@ import { aplicarTema, alternarOscuro, esOscuro, seguirModoDelSistema } from '../
 
 const plantilla = () => `
   <div class="top-bar">
-    <h1 id="titulo">Mi Registro Diario</h1>
+    <div>
+      <h1 id="titulo">Mi Registro Diario</h1>
+      <div class="subtitulo" id="subtitulo"></div>
+    </div>
     <button type="button" class="btn-icono" id="btnOscuro" data-accion="oscuro" aria-label="Cambiar modo oscuro">🌙</button>
   </div>
 
@@ -37,6 +40,12 @@ export function montarEncabezado(raiz) {
     renderOscuro();
   }
 
+  // "martes 23 de diciembre" (la primera letra se pone en mayúscula con CSS)
+  function renderFecha() {
+    raiz.querySelector('#subtitulo').textContent =
+      new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
   function renderOscuro() {
     raiz.querySelector('#btnOscuro').textContent = esOscuro() ? '☀️' : '🌙';
   }
@@ -61,7 +70,9 @@ export function montarEncabezado(raiz) {
   escuchar('usuario', renderUsuario);
   escuchar('red', renderRed);
   escuchar('cola', renderRed);
+  escuchar('dia-nuevo', renderFecha);
   renderUsuario();
+  renderFecha();
 }
 
 // Lo llama el registro del service worker cuando se activa una versión nueva con la app abierta

@@ -21,17 +21,31 @@ const CAMPOS_META = [
   { id: 'metaFib', clave: 'fibra', etiqueta: 'Fibra (g)' }
 ];
 
+// Anillo de calorías (SVG): el trazo se completa según lo consumido
+const RADIO = 52;
+const CIRCUNFERENCIA = +(2 * Math.PI * RADIO).toFixed(2);
+
 const campoMeta = (c) => `<div><label for="${c.id}">${c.etiqueta}</label><input type="number" id="${c.id}" inputmode="decimal"></div>`;
 
 const plantilla = () => `
-  <div class="kcal-header">
-    <div>
-      <span class="kcal-big" id="kcalCons">0</span>
-      <span class="kcal-meta"> / <span id="kcalMeta">0</span> kcal</span>
+  <div class="resumen-top">
+    <div class="anillo">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="anillo-fondo" cx="60" cy="60" r="${RADIO}"></circle>
+        <circle class="anillo-valor" id="kcalAnillo" cx="60" cy="60" r="${RADIO}"
+          stroke-dasharray="${CIRCUNFERENCIA}" stroke-dashoffset="${CIRCUNFERENCIA}"></circle>
+      </svg>
+      <div class="anillo-centro">
+        <span class="kcal-big" id="kcalCons">0</span>
+        <span class="kcal-meta">de <span id="kcalMeta">0</span> kcal</span>
+      </div>
     </div>
-    <span class="kcal-rest" id="kcalRest"></span>
+    <div class="resumen-lado">
+      <span class="kcal-rest" id="kcalRest"></span>
+      <div class="faltan" id="faltan"></div>
+      <div class="racha" id="racha"></div>
+    </div>
   </div>
-  <div class="bar-bg"><div class="bar-fill" id="kcalBar" style="width: 0%;"></div></div>
 
   <div class="macros-grid">
     ${MACROS.map(m => `
@@ -40,8 +54,6 @@ const plantilla = () => `
         <div class="macro-bar"><div class="macro-fill" id="${m.barra}"></div></div>
       </div>`).join('')}
   </div>
-  <div class="faltan" id="faltan"></div>
-  <div class="racha" id="racha"></div>
   <div class="sugerencia" id="sugerencia"></div>
 
   <button type="button" class="btn-link" data-accion="metas">Editar metas</button>
@@ -63,12 +75,13 @@ export function montarResumen(raiz) {
     const restEl = $('kcalRest');
     $('kcalCons').textContent = Math.round(c.kcal);
     $('kcalMeta').textContent = Math.round(m.kcal);
-    restEl.textContent = rest >= 0 ? `Quedan ${rest}` : `Excedido ${Math.abs(rest)}`;
+    restEl.textContent = rest >= 0 ? `Quedan ${rest} kcal` : `Excedido ${Math.abs(rest)} kcal`;
     restEl.classList.toggle('excedido', rest < 0);
 
-    const bar = $('kcalBar');
-    bar.style.width = Math.min((c.kcal / (m.kcal || 1)) * 100, 100) + '%';
-    bar.classList.toggle('over', c.kcal > m.kcal);
+    const anillo = $('kcalAnillo');
+    const pct = Math.min(c.kcal / (m.kcal || 1), 1);
+    anillo.setAttribute('stroke-dashoffset', (CIRCUNFERENCIA * (1 - pct)).toFixed(2));
+    anillo.classList.toggle('over', c.kcal > m.kcal);
 
     MACROS.forEach(({ clave, val, barra }) => {
       const cons = Number(c[clave]) || 0;

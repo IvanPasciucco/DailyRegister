@@ -26,5 +26,8 @@
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1"
+  }
 }

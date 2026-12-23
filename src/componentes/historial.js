@@ -9,7 +9,7 @@ import { textoSemana } from '../servicios/semana.js';
 import { graficoBarras, mostrarDetalle } from './graficos.js';
 
 const plantilla = () => `
-  <h2>Últimos 7 días</h2>
+  <h2><span class="icono" aria-hidden="true">📊</span>Últimos 7 días</h2>
   <div id="graficos"></div>
   <div id="historial"><div class="loading">Cargando historial...</div></div>
   <button type="button" class="btn-secondary" id="btnSemana" data-accion="semana" style="display:none;">Compartir resumen de la semana</button>

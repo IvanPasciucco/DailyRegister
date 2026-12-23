@@ -1,4 +1,5 @@
 // Punto de entrada: estilos, componentes, service worker y eventos globales (conexión, volver a la app, día nuevo)
+import './estilos/fuente.css';
 import './estilos/base.css';
 import './estilos/componentes.css';
 import './estilos/temas.css';

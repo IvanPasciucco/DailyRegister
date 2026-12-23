@@ -9,7 +9,7 @@ import { guardarPeso } from '../servicios/peso.js';
 import { graficoPeso, mostrarDetalle } from './graficos.js';
 
 const plantilla = () => `
-  <h2>Peso</h2>
+  <h2><span class="icono" aria-hidden="true">⚖️</span>Peso</h2>
   <div class="peso-info" id="pesoInfo">Cargando...</div>
   <div id="pesoGrafico"></div>
   <div class="fila-peso">

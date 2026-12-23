@@ -1,0 +1,8 @@
+/* Nunito (licencia OFL), solo los caracteres latinos: se guarda con la app y funciona sin señal */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2-variations');
+}
