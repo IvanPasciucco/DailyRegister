@@ -112,12 +112,40 @@ const regIvan = crearHoja('Registro Ivan', { calc: calcRegistro, filasFormula: 4
 const hojas = { 'Tabla de Alimentos': alim, 'Registro Sole': regSole, 'Registro Ivan': regIvan };
 
 const ss = {
+  getName: () => 'Registro Comidas',
+  getId: () => 'planilla-1',
   getSheetByName: (n) => hojas[n] || null,
   insertSheet: (n) => (hojas[n] = crearHoja(n))
 };
 const ctx = {
   SpreadsheetApp: { getActiveSpreadsheet: () => ss, flush() {} },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => ctx.__props[k] || null }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => ctx.__props[k] || null, setProperty: (k, v) => { ctx.__props[k] = v; } }) },
+  // Drive simulado: carpetas con archivos (nombre, fecha de creación, papelera)
+  __drive: { carpetas: [], reloj: 0 },
+  DriveApp: {
+    getFolderById(id) { const c = ctx.__drive.carpetas.find(x => x.id === id); if (!c) throw new Error('no existe'); return c; },
+    getFoldersByName(n) { const l = ctx.__drive.carpetas.filter(x => x.nombre === n && !x.borrada); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; },
+    createFolder(nombre) {
+      const archivos = [];
+      const c = {
+        id: 'carpeta-' + ctx.__drive.carpetas.length, nombre, archivos, borrada: false,
+        getId() { return this.id; }, isTrashed() { return this.borrada; },
+        getFiles() { const l = archivos.filter(f => !f.papelera); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; }
+      };
+      ctx.__drive.carpetas.push(c);
+      return c;
+    },
+    getFileById(id) {
+      return {
+        makeCopy(nombre, carpeta) {
+          const f = { nombre, creado: ++ctx.__drive.reloj, papelera: false, getName() { return nombre; }, getUrl() { return 'https://drive/' + nombre; },
+            getDateCreated() { return new Date(this.creado); }, setTrashed(v) { this.papelera = v; } };
+          carpeta.archivos.push(f);
+          return f;
+        }
+      };
+    }
+  },
   __props: {},
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => JSON.parse(s) }) },
@@ -448,6 +476,26 @@ describe('apps script', () => {
     ctx.enviarResumenesSemanales();
     expect(ctx.MailApp.enviados.map(e => e.to)).toEqual(['sole@ejemplo.com']);
     delete ctx.__props.EMAIL_SOLE;
+  });
+
+  it('respaldo: copia la planilla en su carpeta y guarda solo las últimas 8', () => {
+    const r1 = ctx.hacerRespaldo();
+    expect(r1.copia).toBe('Registro Comidas - copia ' + ctx.fechaArgentina(0));
+    const carpeta = ctx.__drive.carpetas[0];
+    expect(carpeta.nombre).toBe('DailyRegister - Copias');
+    expect(ctx.__props.CARPETA_COPIAS_ID).toBe(carpeta.id);
+    // otro archivo en la carpeta: la rotación no lo toca
+    carpeta.archivos.push({ nombre: 'otra cosa', creado: 0, papelera: false, getName() { return this.nombre; }, getDateCreated() { return new Date(0); }, setTrashed(v) { this.papelera = v; } });
+    for (let i = 0; i < 9; i++) ctx.hacerRespaldo();
+    const vivas = carpeta.archivos.filter(f => !f.papelera && f.nombre.startsWith('Registro Comidas - copia'));
+    expect(vivas).toHaveLength(8);
+    expect(carpeta.archivos.filter(f => f.papelera).map(f => f.creado)).toEqual([1, 2]);   // las dos más viejas
+    expect(carpeta.archivos.find(f => f.nombre === 'otra cosa').papelera).toBe(false);
+    expect(ctx.__drive.carpetas).toHaveLength(1);
+    // si la carpeta se borró, se crea otra
+    carpeta.borrada = true;
+    ctx.hacerRespaldo();
+    expect(ctx.__drive.carpetas).toHaveLength(2);
   });
 
   it('clave: opcional, y cuando existe se exige en GET y POST', () => {
