@@ -410,6 +410,46 @@ describe('apps script', () => {
     expect(r.data.dias.find(d => d.fecha === ayer).registros.some(x => x.alimento === 'Banana')).toBe(true);
   });
 
+  it('resumen semanal: promedios, días en meta, peso, mejor/peor día y desafío', () => {
+    const semana = ctx.semanaAnterior();
+    const lunes = new Date(semana.desde + 'T12:00:00');
+    expect(lunes.getDay()).toBe(1);
+    expect((new Date(semana.hasta + 'T12:00:00') - lunes) / 86400000).toBe(6);
+
+    delete hojas.Historial;
+    const h = ctx.getHistorialSheet();
+    const dia = (i) => ctx.Utilities.formatDate(new Date(lunes.getTime() + i * 86400000), 'America/Argentina/Buenos_Aires');
+    let fila = 2;
+    const poner = (fecha, usuario, kcal, prot) => { [fecha, usuario, 'Almuerzo', 'X', 100, kcal, prot, 100, 50, 10].forEach((v, c) => h.set(fila, c + 1, v)); fila++; };
+    // Sole (meta 1850/140 de la planilla simulada): 3 en meta, 1 pasado de calorías
+    poner(dia(0), 'Sole', 1800, 150); poner(dia(1), 'Sole', 1700, 145); poner(dia(2), 'Sole', 1900, 160); poner(dia(3), 'Sole', 2400, 120);
+    poner(dia(1), 'Ivan', 1800, 200);
+    poner(ctx.fechaArgentina(0), 'Sole', 9999, 999);   // hoy: fuera de la semana
+    delete hojas.Peso;
+    const pe = ctx.hojaConEncabezados('Peso', ['Fecha', 'Usuario', 'Peso (kg)']);
+    [[dia(-3), 'Sole', 70.4], [dia(5), 'Sole', 69.9]].forEach((v, i) => v.forEach((x, c) => pe.set(i + 2, c + 1, x)));
+
+    const meta = ctx.getHistorial('Sole', 7).meta;
+    const datos = { Sole: ctx.datosSemana('Sole', semana), Ivan: ctx.datosSemana('Ivan', semana) };
+    expect(datos.Sole.dias).toHaveLength(4);
+    const m = ctx.mensajeSemanal('Sole', semana, datos);
+    expect(m.asunto).toContain('semana del ' + semana.desde.slice(8, 10) + '/' + semana.desde.slice(5, 7));
+    expect(m.cuerpo).toContain('Días cargados: 4 de 7');
+    const enMeta = [[1800, 150], [1700, 145], [1900, 160], [2400, 120]].filter(([k, p]) => p >= meta.proteinas && k <= meta.kcal * 1.1).length;
+    expect(m.cuerpo).toContain('Días en meta: ' + enMeta);
+    expect(m.cuerpo).toContain('Calorías promedio: 1.950');
+    expect(m.cuerpo).toContain('Peso: 69,9 kg (−0,5 kg)');
+    expect(m.cuerpo).toContain('Para mejorar: jueves');
+    expect(m.cuerpo).toContain('Desafío: Sole ' + enMeta + ' – ');
+    expect(ctx.mensajeSemanal('Ivan', semana, { Ivan: { meta, dias: [], pesos: [] }, Sole: datos.Sole }).cuerpo).toContain('no tuvo días cargados');
+
+    ctx.__props.EMAIL_SOLE = 'sole@ejemplo.com';
+    ctx.MailApp.enviados.length = 0;
+    ctx.enviarResumenesSemanales();
+    expect(ctx.MailApp.enviados.map(e => e.to)).toEqual(['sole@ejemplo.com']);
+    delete ctx.__props.EMAIL_SOLE;
+  });
+
   it('clave: opcional, y cuando existe se exige en GET y POST', () => {
     expect(get({ usuario: 'Sole' }).ok).toBe(true);
     ctx.__props.CLAVE_APP = 'secreta';
