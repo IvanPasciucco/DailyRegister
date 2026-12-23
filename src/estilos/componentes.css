@@ -1,0 +1,177 @@
+/* Estilos de cada componente */
+/* Selector de usuario */
+.user-switch {
+  display: flex;
+  background: #e8eaed;
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 14px;
+  gap: 4px;
+}
+.user-btn {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.user-btn.active {
+  background: #fff;
+  color: var(--primary);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+}
+
+.kcal-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.kcal-big { font-size: 24px; font-weight: 700; color: var(--primary); }
+.bar-bg { background: #e8eaed; border-radius: 99px; height: 12px; overflow: hidden; margin-bottom: 12px; }
+.bar-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width 0.3s ease; }
+.bar-fill.over { background: var(--danger); }
+.macros-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.macro-box { background: #f8f9fa; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); }
+.macro-box .label { font-size: 11px; color: var(--muted); display: block; }
+.macro-box .val { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.macro-bar { background: var(--border); border-radius: 99px; height: 6px; overflow: hidden; margin-top: 6px; }
+.macro-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 99px; transition: width 0.3s ease; }
+.macro-fill.over { background: var(--danger); }
+
+/* Favoritos rápidos */
+.fav-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; margin-top: 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.fav-row::-webkit-scrollbar { display: none; }
+.fav-chip { flex: none; white-space: nowrap; min-height: 36px; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--primary-soft, #f8f9fa); color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.fav-chip:active { background: var(--primary); color: #fff; }
+
+/* Acciones por item y botón secundario */
+.item-actions { display: flex; gap: 6px; flex: none; margin-left: 8px; }
+.btn-rep { background: var(--primary-soft, #f8f9fa); color: var(--primary); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; min-width: 40px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-rep:disabled { opacity: 0.6; }
+.fav-chip { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Estado de conexión, faltantes, pendientes y deshacer */
+.estado-red { background: var(--primary-soft, #f8f9fa); color: var(--text); border: 1px dashed var(--primary); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; text-align: center; margin-bottom: 14px; }
+.faltan { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
+.faltan b { color: var(--text); }
+.item.pendiente { opacity: 0.6; }
+.tag-pend { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: calc(100% - 28px); max-width: 472px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--text); color: #fff; padding: 12px 14px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); font-size: 14px; z-index: 10; }
+.toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast button { flex: none; min-height: 36px; background: var(--primary-soft, #fff); color: var(--primary); border: none; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
+/* Editar cantidad tocando el item */
+.item-info.editable { cursor: pointer; }
+.item-info .lapiz { font-size: 12px; color: var(--muted); margin-left: 2px; }
+.aviso-invalido { background: #fff4e5; color: #8a4b00; border: 1px solid #f5c58a; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+
+/* Historial */
+.hist-prom { font-size: 13px; color: var(--muted); margin-bottom: 10px; text-align: center; }
+.hist-prom b { color: var(--text); }
+.hist-dia { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+.hist-dia summary { list-style: none; cursor: pointer; padding: 10px 12px; background: var(--primary-soft, #f8f9fa); }
+.hist-dia summary::-webkit-details-marker { display: none; }
+.hist-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+.hist-fecha { font-weight: 700; text-transform: capitalize; }
+.hist-kcal { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.hist-kcal b { color: var(--text); }
+.hist-dia .macro-bar { margin-top: 6px; }
+.hist-item { padding: 8px 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.hist-item .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Grupos por comida */
+.meal-group { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.meal-group:last-child { margin-bottom: 0; }
+.meal-header {
+  background: #f8f9fa;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.meal-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.meal-sub { font-size: 12px; font-weight: 600; color: var(--primary); }
+.item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #f1f3f4; }
+.item:last-child { border-bottom: none; }
+.item-info .title { font-weight: 600; font-size: 14px; }
+.item-info .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.btn-del { background: #fce8e6; color: var(--danger); border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+/* Buscador: lista de resultados y alimento elegido */
+.resultados { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.resultado { text-align: left; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font-size: 15px; cursor: pointer; }
+.resultado:active { background: var(--primary-soft); }
+.resultado .estado { color: var(--muted); font-size: 13px; }
+.resultado.nuevo { border-style: dashed; color: var(--primary); font-weight: 600; }
+.seleccion { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); border: 1px solid var(--border); font-size: 14px; }
+.seleccion.vacia { background: transparent; border-style: dashed; color: var(--muted); }
+.seleccion button { flex: none; width: 32px; height: 32px; border: none; border-radius: 50%; background: var(--card); color: var(--muted); font-size: 16px; cursor: pointer; }
+
+.racha { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--accent); text-align: center; }
+
+/* Gráficos del historial (una serie por gráfico, una sola escala) */
+.grafico { margin-bottom: 12px; }
+.grafico-titulo { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.grafico svg { width: 100%; height: auto; display: block; }
+.g-bar { fill: var(--primary); }
+.g-bar.hoy { opacity: 0.55; }
+.g-hit { fill: transparent; cursor: pointer; }
+.g-meta { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.g-base { stroke: var(--border); stroke-width: 1; }
+.g-txt { fill: var(--muted); font-size: 10px; }
+.g-detalle { font-size: 12px; color: var(--muted); min-height: 16px; text-align: center; }
+.g-detalle b { color: var(--text); }
+
+/* Aviso de versión nueva */
+.aviso-version { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--primary); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+.aviso-version button { flex: none; min-height: 36px; border: none; border-radius: 8px; padding: 8px 14px; background: #fff; color: var(--primary); font-weight: 700; cursor: pointer; }
+
+/* Combos y botones chicos */
+.fav-chip.combo { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-mini { background: var(--card); color: var(--primary); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; margin-left: 6px; }
+.combo-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.combo-fila:last-child { border-bottom: none; }
+
+/* Sugerencias para llegar a la proteína */
+.sugerencia { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; }
+.sugerencia .sugs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+.sug { min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--primary-soft); color: var(--text); font-size: 12px; cursor: pointer; text-align: left; }
+.sug b { color: var(--primary); }
+
+/* Hoja para editar un registro */
+.hoja-fondo { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+.hoja { width: 100%; max-width: 500px; background: var(--card); color: var(--text); border-radius: 18px 18px 0 0; padding: 16px 16px 24px; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2); }
+.hoja-titulo { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+
+/* Escáner de código de barras */
+.escaner { position: fixed; inset: 0; background: #000; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 14px; }
+.escaner video { width: 100%; max-width: 480px; border-radius: 12px; }
+.escaner p { color: #fff; font-size: 14px; margin: 0; text-align: center; }
+
+/* Gráfico de peso (línea de una serie) */
+.g-linea { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-punto { fill: var(--primary); stroke: var(--card); stroke-width: 2; }
+.peso-info { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.peso-info b { color: var(--text); font-size: 18px; }
+
+/* Resumen */
+.kcal-meta { color: var(--muted); font-size: 14px; }
+.kcal-rest { font-size: 13px; font-weight: 600; color: var(--accent); }
+.kcal-rest.excedido { color: var(--danger); }
+
+/* Agregar: modo de carga y cantidad */
+.fila-modos { display: flex; gap: 8px; margin-top: 12px; }
+.btn-modo { border: 1px solid var(--border); }
+.fila-cantidad { display: flex; gap: 8px; align-items: center; }
+.btn-paso { width: 48px; flex: none; border: 1px solid var(--border); background: var(--card); }
+.zona-extra { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+
+/* Cargado hoy */
+.item-info .cantidad { font-weight: 400; color: var(--muted); }
+
+/* Peso */
+.fila-peso { display: flex; gap: 8px; margin-top: 10px; }
+.fila-peso .btn-add { margin-top: 0; width: auto; flex: none; padding: 12px 18px; }
+.dato-chico { font-size: 14px !important; }
+.btn-cancelar-escaner { max-width: 300px; }

@@ -1,0 +1,140 @@
+// Alimento nuevo en la Tabla de Alimentos, a mano o desde el código de barras (Open Food Facts)
+import { estado, escuchar, emitir } from '../estado.js';
+import { delegar, mostrar, visible, conBotonOcupado, desplazarA } from '../lib/dom.js';
+import { esc, fmtNum, normalizarTexto } from '../lib/texto.js';
+import { escribirAhora } from '../servicios/dia.js';
+import { codigoValido, buscarProducto } from '../servicios/openfoodfacts.js';
+import { abrirEscaner } from './escaner.js';
+
+// Campos del formulario: id del input → clave del alimento
+const TEXTOS = { aNombre: 'nombre', aEstado: 'estado', aCategoria: 'categoria', aCasera: 'medidaCasera' };
+const NUMEROS = { aPorcion: 'porcionBase', aKcal: 'kcal', aProt: 'proteinas', aCarb: 'carbos', aGras: 'grasas', aFib: 'fibra' };
+
+const campo = (id, etiqueta, tipo, extra = '') =>
+  `<div><label for="${id}">${etiqueta}</label><input type="${tipo}" id="${id}" ${tipo === 'number' ? 'inputmode="decimal"' : ''} ${extra}></div>`;
+
+const plantilla = () => `
+  <button type="button" class="btn-toggle" data-accion="abrir">+ Agregar alimento nuevo a la tabla</button>
+  <div id="panelAlimento" class="panel" style="display:none;">
+    <button type="button" class="btn-secondary" style="margin-top:0;" data-accion="escanear">📷 Escanear código de barras</button>
+    <div id="avisoEscaneo" class="aviso-chico" style="display:none;"></div>
+    <label for="aNombre">Nombre</label>
+    <input type="text" id="aNombre" placeholder="Ej: Yogur griego natural">
+    <div class="grid-2">
+      ${campo('aEstado', 'Estado', 'text', 'list="listaEstados" placeholder="Ej: Envasado"')}
+      ${campo('aCategoria', 'Categoría', 'text', 'list="listaCategorias" placeholder="Ej: Lácteos"')}
+      ${campo('aPorcion', 'Porción (g o ml)', 'number', 'value="100"')}
+      ${campo('aCasera', 'Medida casera', 'text', 'placeholder="Ej: 1 pote"')}
+    </div>
+    <div class="aviso-chico">Valores para esa porción:</div>
+    <div class="grid-2">
+      ${campo('aKcal', 'Calorías (kcal)', 'number')}
+      ${campo('aProt', 'Proteínas (g)', 'number')}
+      ${campo('aCarb', 'Carbos (g)', 'number')}
+      ${campo('aGras', 'Grasas (g)', 'number')}
+    </div>
+    <label for="aFib">Fibra (g) — opcional</label>
+    <input type="number" id="aFib" inputmode="decimal">
+    <datalist id="listaEstados"></datalist>
+    <datalist id="listaCategorias"></datalist>
+    <button type="button" class="btn-add btn-acento" id="btnAlimento" data-accion="guardar">Guardar en la tabla</button>
+  </div>
+`;
+
+export function montarAlimentoNuevo(raiz) {
+  raiz.innerHTML = plantilla();
+  const panel = raiz.querySelector('#panelAlimento');
+  const aviso = raiz.querySelector('#avisoEscaneo');
+  const input = (id) => raiz.querySelector('#' + id);
+
+  function abrir(nombre) {
+    if (typeof nombre === 'string' && nombre.trim()) {
+      mostrar(panel, true);
+      input('aNombre').value = nombre.trim();
+      desplazarA(panel);
+      return;
+    }
+    mostrar(panel, !visible(panel));
+  }
+
+  function limpiar() {
+    raiz.querySelectorAll('#panelAlimento input').forEach(i => { i.value = ''; });
+    input('aPorcion').value = '100';
+    mostrar(aviso, false);
+  }
+
+  // Estados y categorías existentes como sugerencias
+  function actualizarSugerencias() {
+    const unicos = (k) => [...new Set(estado.alimentos.map(a => String(a[k] || '').trim()).filter(Boolean))]
+      .sort((x, y) => x.localeCompare(y, 'es'))
+      .map(v => `<option value="${esc(v)}"></option>`).join('');
+    input('listaEstados').innerHTML = unicos('estado');
+    input('listaCategorias').innerHTML = unicos('categoria');
+  }
+
+  function leerFormulario() {
+    const a = {};
+    Object.entries(TEXTOS).forEach(([id, k]) => { a[k] = input(id).value.trim(); });
+    Object.entries(NUMEROS).forEach(([id, k]) => {
+      const t = input(id).value.trim();
+      a[k] = t === '' ? 0 : Number(t.replace(',', '.'));
+    });
+    return a;
+  }
+
+  async function guardar(btn) {
+    const alimento = leerFormulario();
+    if (!alimento.nombre) return alert('Ingresá el nombre del alimento.');
+    if (estado.alimentos.some(a => normalizarTexto(a.nombre) === normalizarTexto(alimento.nombre))) {
+      return alert(`Ya existe "${alimento.nombre}" en la tabla.`);
+    }
+    if (!(alimento.porcionBase > 0)) return alert('La porción tiene que ser mayor a 0.');
+    const nums = ['kcal', 'proteinas', 'carbos', 'grasas', 'fibra'];
+    if (nums.some(k => !isFinite(alimento[k]) || alimento[k] < 0)) return alert('Revisá los valores: tienen que ser números de 0 en adelante.');
+    if (alimento.kcal <= 0) return alert('Ingresá las calorías de la porción.');
+
+    // Controles de sentido común (se pueden saltear)
+    const suma = alimento.proteinas + alimento.carbos + alimento.grasas + alimento.fibra;
+    if (alimento.porcionBase > 1 && suma > alimento.porcionBase * 1.05 &&
+        !confirm(`Los macros suman ${fmtNum(suma)}g y la porción es de ${fmtNum(alimento.porcionBase)}g. ¿Guardar igual?`)) return;
+    const estimadas = 4 * alimento.proteinas + 4 * alimento.carbos + 9 * alimento.grasas;
+    if (estimadas > 0 && Math.abs(estimadas - alimento.kcal) / alimento.kcal > 0.35 &&
+        !confirm(`Las calorías (${fmtNum(alimento.kcal)}) no coinciden con los macros (≈${fmtNum(estimadas)} kcal). ¿Guardar igual?`)) return;
+
+    const ok = await conBotonOcupado(btn, 'Guardando...', () => escribirAhora({ action: 'addFood', alimento }));
+    if (!ok) return;
+    limpiar();
+    mostrar(panel, false);
+    emitir('elegir-alimento', { nombre: alimento.nombre, defecto: true });
+  }
+
+  // ---------- Código de barras ----------
+
+  async function completarDesdeCodigo(codigo) {
+    const limpio = codigoValido(codigo);
+    if (!limpio) return alert('El código de barras tiene que tener entre 8 y 14 números.');
+    mostrar(aviso, true);
+    aviso.textContent = 'Buscando el producto...';
+    try {
+      const p = await buscarProducto(limpio);
+      if (!p) {
+        aviso.textContent = `No encontré el código ${limpio} en Open Food Facts. Cargá los datos a mano desde la etiqueta.`;
+        return;
+      }
+      Object.entries(TEXTOS).forEach(([id, k]) => { if (p[k] !== undefined) input(id).value = p[k]; });
+      Object.entries(NUMEROS).forEach(([id, k]) => { if (p[k] !== undefined) input(id).value = p[k]; });
+      aviso.textContent = 'Datos de Open Food Facts cada 100 g. Revisalos contra la etiqueta antes de guardar.';
+    } catch (err) {
+      aviso.textContent = 'No se pudo consultar Open Food Facts (¿sin conexión?). Cargá los datos a mano.';
+    }
+  }
+
+  async function escanear() {
+    const codigo = await abrirEscaner();
+    if (codigo) await completarDesdeCodigo(codigo);
+  }
+
+  delegar(raiz, 'click', { abrir, guardar, escanear });
+  escuchar('datos', actualizarSugerencias);
+  escuchar('abrir-alimento-nuevo', abrir);
+}

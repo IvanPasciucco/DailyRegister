@@ -1,0 +1,135 @@
+// Resumen del día: calorías y macros contra las metas, lo que falta, racha, sugerencias de proteína y metas editables
+import { estado, escuchar, emitir } from '../estado.js';
+import { $, delegar, mostrar, visible, conBotonOcupado } from '../lib/dom.js';
+import { esc, fmtNum } from '../lib/texto.js';
+import { sugerenciasProteina } from '../servicios/alimentos.js';
+import { calcularRacha } from '../servicios/historial.js';
+import { escribirAhora } from '../servicios/dia.js';
+
+const MACROS = [
+  { clave: 'proteinas', etiqueta: 'Proteínas', val: 'mProt', barra: 'bProt' },
+  { clave: 'carbos', etiqueta: 'Carbos', val: 'mCarb', barra: 'bCarb' },
+  { clave: 'grasas', etiqueta: 'Grasas', val: 'mGras', barra: 'bGras' },
+  { clave: 'fibra', etiqueta: 'Fibra', val: 'mFib', barra: 'bFib' }
+];
+
+const CAMPOS_META = [
+  { id: 'metaKcal', clave: 'kcal', etiqueta: 'Calorías (kcal)' },
+  { id: 'metaProt', clave: 'proteinas', etiqueta: 'Proteínas (g)' },
+  { id: 'metaCarb', clave: 'carbos', etiqueta: 'Carbos (g)' },
+  { id: 'metaGras', clave: 'grasas', etiqueta: 'Grasas (g)' },
+  { id: 'metaFib', clave: 'fibra', etiqueta: 'Fibra (g)' }
+];
+
+const campoMeta = (c) => `<div><label for="${c.id}">${c.etiqueta}</label><input type="number" id="${c.id}" inputmode="decimal"></div>`;
+
+const plantilla = () => `
+  <div class="kcal-header">
+    <div>
+      <span class="kcal-big" id="kcalCons">0</span>
+      <span class="kcal-meta"> / <span id="kcalMeta">0</span> kcal</span>
+    </div>
+    <span class="kcal-rest" id="kcalRest"></span>
+  </div>
+  <div class="bar-bg"><div class="bar-fill" id="kcalBar" style="width: 0%;"></div></div>
+
+  <div class="macros-grid">
+    ${MACROS.map(m => `
+      <div class="macro-box">
+        <span class="label">${m.etiqueta}</span><span class="val" id="${m.val}">0g</span>
+        <div class="macro-bar"><div class="macro-fill" id="${m.barra}"></div></div>
+      </div>`).join('')}
+  </div>
+  <div class="faltan" id="faltan"></div>
+  <div class="racha" id="racha"></div>
+  <div class="sugerencia" id="sugerencia"></div>
+
+  <button type="button" class="btn-link" data-accion="metas">Editar metas</button>
+  <div id="panelMetas" class="panel" style="display:none;">
+    <div class="grid-2">${CAMPOS_META.slice(0, 4).map(campoMeta).join('')}</div>
+    ${campoMeta(CAMPOS_META[4]).replace(/^<div>|<\/div>$/g, '')}
+    <button type="button" class="btn-add" id="btnMetas" data-accion="guardarMetas">Guardar metas</button>
+  </div>
+`;
+
+export function montarResumen(raiz) {
+  raiz.innerHTML = plantilla();
+  const panelMetas = raiz.querySelector('#panelMetas');
+
+  function render() {
+    if (!estado.resumen) return;
+    const { c, m } = estado.resumen;
+    const rest = Math.round(m.kcal - c.kcal);
+    const restEl = $('kcalRest');
+    $('kcalCons').textContent = Math.round(c.kcal);
+    $('kcalMeta').textContent = Math.round(m.kcal);
+    restEl.textContent = rest >= 0 ? `Quedan ${rest}` : `Excedido ${Math.abs(rest)}`;
+    restEl.classList.toggle('excedido', rest < 0);
+
+    const bar = $('kcalBar');
+    bar.style.width = Math.min((c.kcal / (m.kcal || 1)) * 100, 100) + '%';
+    bar.classList.toggle('over', c.kcal > m.kcal);
+
+    MACROS.forEach(({ clave, val, barra }) => {
+      const cons = Number(c[clave]) || 0;
+      const meta = Number(m[clave]) || 0;
+      $(val).textContent = Math.round(cons) + '/' + Math.round(meta) + 'g';
+      const fill = $(barra);
+      fill.style.width = (meta > 0 ? Math.min((cons / meta) * 100, 100) : 0) + '%';
+      fill.classList.toggle('over', meta > 0 && cons > meta);
+    });
+
+    // Cuánto falta para las metas de proteína y fibra (las kcal ya se ven arriba)
+    const falta = (k) => Math.round((Number(m[k]) || 0) - (Number(c[k]) || 0));
+    const partes = [];
+    if (falta('proteinas') > 0) partes.push(`<b>${falta('proteinas')}g</b> de proteína`);
+    if (falta('fibra') > 0) partes.push(`<b>${falta('fibra')}g</b> de fibra`);
+    $('faltan').innerHTML = partes.length ? 'Te faltan ' + partes.join(' y ') : 'Metas de proteína y fibra cumplidas ✓';
+
+    renderRacha();
+    renderSugerencias();
+  }
+
+  function renderRacha() {
+    const r = calcularRacha();
+    $('racha').textContent = r && r.total >= 2
+      ? `🔥 ${r.total} días seguidos cumpliendo proteína${r.hoyOk ? '' : ' (falta hoy)'}`
+      : '';
+  }
+
+  function renderSugerencias() {
+    const opciones = estado.resumen ? sugerenciasProteina(estado.resumen.c, estado.resumen.m) : [];
+    $('sugerencia').innerHTML = opciones.length
+      ? `Para llegar a la proteína:<div class="sugs">${opciones.map(o => `
+          <button type="button" class="sug" data-accion="sugerencia" data-nombre="${esc(o.a.nombre)}" data-modo="${o.modo}" data-valor="${o.valor}">
+            <b>${esc(o.texto)}</b> de ${esc(o.a.nombre)} · +${fmtNum(o.prot)}g P · ${fmtNum(o.kcal)} kcal</button>`).join('')}</div>`
+      : '';
+  }
+
+  function abrirMetas() {
+    const abrir = !visible(panelMetas);
+    mostrar(panelMetas, abrir);
+    if (abrir && estado.resumen) {
+      CAMPOS_META.forEach(f => { $(f.id).value = Math.round(estado.resumen.m[f.clave]); });
+    }
+  }
+
+  async function guardarMetas(btn) {
+    const metas = {};
+    CAMPOS_META.forEach(f => { metas[f.clave] = Number($(f.id).value); });
+    if (Object.values(metas).some(v => !(v > 0))) return alert('Todas las metas tienen que ser números mayores a 0.');
+    const ok = await conBotonOcupado(btn, 'Guardando...', () => escribirAhora({ action: 'setGoals', metas }));
+    if (ok) mostrar(panelMetas, false);
+  }
+
+  delegar(raiz, 'click', {
+    metas: abrirMetas,
+    guardarMetas,
+    sugerencia: (el) => emitir('elegir-alimento', { nombre: el.dataset.nombre, modo: el.dataset.modo, valor: el.dataset.valor, desplazar: true })
+  });
+
+  escuchar('datos', render);
+  escuchar('historial', renderRacha);
+  escuchar('preferencias', renderSugerencias);
+  escuchar('usuario', () => mostrar(panelMetas, false));
+}

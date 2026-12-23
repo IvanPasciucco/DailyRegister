@@ -1,0 +1,77 @@
+# DailyRegister
+
+Registro diario de comidas para Sole e Iván. Es una PWA (se instala en el teléfono y funciona sin señal) que usa una planilla de Google como base de datos, a través de un Apps Script publicado como API.
+
+- App: https://ivanpasciucco.github.io/DailyRegister/
+- Front: JavaScript sin frameworks, compilado con [Vite](https://vite.dev).
+- API: Google Apps Script, subido desde el repo con [clasp](https://github.com/google/clasp).
+
+## Estructura
+
+```
+index.html              Esqueleto: cada sección la arma un componente
+public/                 Archivos que se copian tal cual (manifest, íconos)
+src/
+  main.js               Arranque: monta componentes, service worker y eventos globales
+  config.js             URL de la API, usuarios, comidas y constantes
+  estado.js             Estado compartido y bus de eventos (escuchar / emitir)
+  tema.js               Tema de cada usuario y modo oscuro
+  sw.js                 Plantilla del service worker (el build completa versión y archivos)
+  lib/                  Utilidades puras: fechas, texto, localStorage, DOM
+  servicios/            Lógica y datos: API, cola sin conexión, día, historial, peso, alimentos...
+  componentes/          Cada tarjeta de la pantalla: arma su HTML y maneja sus eventos
+  estilos/              base.css, componentes.css, temas.css
+apps-script/            API en Apps Script (un archivo por tema) + appsscript.json
+tests/                  Pruebas con Vitest (app de punta a punta, funciones y Apps Script)
+```
+
+Cómo se conectan las partes:
+
+- Los **servicios** cambian el `estado` y avisan con `emitir('datos')`, `emitir('cola')`, etc.
+- Los **componentes** escuchan esos eventos y se vuelven a pintar. No se llaman entre sí: si uno necesita algo de otro, emite un evento (por ejemplo `elegir-alimento`).
+- Los botones llevan `data-accion="..."` y cada componente los atiende con `delegar()`: no hay `onclick` en el HTML.
+
+## Desarrollo
+
+Requiere Node 20 o más nuevo.
+
+```bash
+npm install
+npm run dev        # servidor local con recarga automática
+npm test           # todas las pruebas
+npm run build      # compila en dist/
+npm run preview    # sirve dist/ para probar la versión compilada
+```
+
+Las pruebas no tocan la planilla real: usan un backend falso (`tests/backend-falso.js`) y una planilla simulada para el Apps Script.
+
+## Publicar la app
+
+Cada push a `main` corre las pruebas, compila y publica en GitHub Pages (`.github/workflows/publicar.yml`). En los pull requests solo corren las pruebas.
+
+Configuración necesaria, una sola vez: en GitHub, **Settings → Pages → Source: GitHub Actions**.
+
+El service worker se genera en cada build con una versión nueva, así que la app abierta muestra "Hay una versión nueva" sin tener que cambiar nada a mano.
+
+## Publicar el Apps Script (clasp)
+
+Configuración, una sola vez:
+
+1. Activar la API de Apps Script en https://script.google.com/home/usersettings (es gratis).
+2. Iniciar sesión: `npx clasp login`
+3. Copiar `.clasp.json.example` como `.clasp.json` y poner el ID del script (en el editor de Apps Script: ⚙️ Configuración del proyecto → IDs → ID de secuencia de comandos). `.clasp.json` no se sube al repo.
+
+Después, para cada cambio:
+
+```bash
+npm run gas:push     # sube el código al proyecto (sin publicar)
+npm run gas:deploy   # sube y publica una versión nueva en la misma URL de la API
+```
+
+`clasp push` reemplaza todos los archivos del proyecto en Google por los de `apps-script/`.
+
+Funciones para ejecutar a mano desde el editor:
+
+- `instalarDisparador`: crea el cierre diario a las 00 (hora Argentina), que archiva el día en "Historial" y limpia las pestañas de registro.
+
+Clave de acceso (opcional): en el editor, Configuración del proyecto → Propiedades del script → `CLAVE_APP`. Si existe, la app la pide una vez por teléfono.
