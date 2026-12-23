@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Configuración local de clasp (id del script de cada uno) y credenciales
+.clasp.json
+.clasprc.json
+# Configuración local de Claude Code
+.claude/settings.local.json

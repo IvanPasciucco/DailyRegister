@@ -1,0 +1,252 @@
+// Prueba del Apps Script (apps-script/*.js) con una planilla simulada en memoria.
+// Los archivos se cargan juntos en un mismo contexto, igual que en Apps Script (espacio global compartido).
+// @vitest-environment node
+import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import vm from 'node:vm';
+
+const TZ = 'America/Argentina/Buenos_Aires';
+const colNum = (letras) => letras.split('').reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+
+// ---------- Planilla simulada ----------
+function crearHoja(nombre, opciones = {}) {
+  const celdas = {}; // "f,c" -> valor
+  const hoja = {
+    nombre, celdas, formatos: {}, formulas: {},
+    calc: opciones.calc || null,       // simula fórmulas: (fila, col, hoja) => valor | undefined
+    filasFormula: opciones.filasFormula || 0,
+    get(f, c) {
+      const k = f + ',' + c;
+      if (k in celdas) return celdas[k];
+      if (hoja.calc) { const v = hoja.calc(f, c, hoja); if (v !== undefined) return v; }
+      return '';
+    },
+    set(f, c, v) { celdas[f + ',' + c] = v; },
+    getLastRow() {
+      let max = hoja.filasFormula;
+      Object.keys(celdas).forEach(k => { if (celdas[k] !== '') max = Math.max(max, Number(k.split(',')[0])); });
+      return max;
+    },
+    getLastColumn() {
+      let max = 1;
+      Object.keys(celdas).forEach(k => { if (celdas[k] !== '') max = Math.max(max, Number(k.split(',')[1])); });
+      return max;
+    },
+    getRange(a, b, nr = 1, nc = 1) {
+      if (typeof a === 'string') {
+        let m = a.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+        if (m) return rango(hoja, Number(m[2]), colNum(m[1]), Number(m[4]) - Number(m[2]) + 1, colNum(m[3]) - colNum(m[1]) + 1);
+        m = a.match(/^([A-Z]+):([A-Z]+)$/);
+        return rango(hoja, 1, colNum(m[1]), 1000, colNum(m[2]) - colNum(m[1]) + 1);
+      }
+      return rango(hoja, a, b, nr, nc);
+    },
+    getDataRange() { return rango(hoja, 1, 1, hoja.getLastRow(), hoja.getLastColumn()); },
+    setFrozenRows() {},
+    getName() { return nombre; }
+  };
+  return hoja;
+}
+
+function rango(h, f, c, nr, nc) {
+  const celdasDe = (fn) => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) fn(f + i, c + j, i, j); };
+  const matriz = (fn) => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => fn(f + i, c + j)));
+  return {
+    getValues: () => matriz((ff, cc) => h.get(ff, cc)),
+    getValue: () => h.get(f, c),
+    getFormulas: () => matriz((ff, cc) => h.formulas[ff + ',' + cc] || ''),
+    setValue(v) { h.set(f, c, v); return this; },
+    setValues(vals) { celdasDe((ff, cc, i, j) => h.set(ff, cc, vals[i][j])); return this; },
+    clearContent() { celdasDe((ff, cc) => h.set(ff, cc, '')); return this; },
+    setNumberFormat(fmt) { h.formatos[c] = fmt; return this; }
+  };
+}
+
+// Tabla de Alimentos: encabezado en la fila 3, columnas B..L
+const alim = crearHoja('Tabla de Alimentos');
+alim.getRange(3, 2, 1, 11).setValues([['Categoría', 'Alimento', 'Estado', 'Porción (g)', 'Medida Casera', 'Calorías', 'Proteínas', 'Carbohidratos', 'Grasas', 'Fibra', 'Micros']]);
+alim.getRange(4, 2, 4, 11).setValues([
+  ['Huevos', 'Huevo entero', 'crudo', 50, '1 unidad', 78, 6.5, 0.5, 5.5, 0, ''],
+  ['Bebidas', 'Café cortado', 'preparado', 250, '1 taza grande (1/2 y 1/2)', 48, new Date(2026, 1, 4), new Date(2026, 1, 6), 0, 0, ''],
+  ['Frutas', 'Banana', 'cruda', 120, '1 mediana', 107, '1,3', '27,6', 0.4, '3,1', ''],
+  ['Cereales', 'Arroz blanco', 'cocido', 100, '', 130, 2.7, 28, 0.3, 'n/d', '']
+]);
+const porNombre = (n) => {
+  const row = alim.getDataRange().getValues().find(r => r[2] === n);
+  if (!row) return null;
+  const nn = (x) => typeof x === 'number' ? x : (x instanceof Date ? x.getTime() : Number(String(x).replace(',', '.')) || 0);
+  return { porcion: nn(row[4]), kcal: nn(row[6]), prot: nn(row[7]), carb: nn(row[8]), gras: nn(row[9]), fib: nn(row[10]) };
+};
+
+// Registro: fórmulas en G..K (7..11) para filas 12..40, resumen C6:G7
+function calcRegistro(f, c, h) {
+  if (f >= 12 && c >= 7 && c <= 11) {
+    const nombre = h.get(f, 3);
+    const a = nombre ? porNombre(nombre) : null;
+    if (!a) return '';
+    const k = (Number(h.get(f, 6)) || 0) / a.porcion;
+    return [a.kcal, a.prot, a.carb, a.gras, a.fib][c - 7] * k;
+  }
+  if (f === 6 && c >= 3 && c <= 7) {
+    let s = 0;
+    for (let r = 12; r <= 40; r++) s += Number(h.get(r, c + 4)) || 0;
+    return s;
+  }
+  if (f === 7 && c >= 3 && c <= 7) return [1850, 140, 192, 58, 28][c - 3];
+  return undefined;
+}
+const regSole = crearHoja('Registro Sole', { calc: calcRegistro, filasFormula: 40 });
+const regIvan = crearHoja('Registro Ivan', { calc: calcRegistro, filasFormula: 40 });
+const hojas = { 'Tabla de Alimentos': alim, 'Registro Sole': regSole, 'Registro Ivan': regIvan };
+
+const ss = {
+  getSheetByName: (n) => hojas[n] || null,
+  insertSheet: (n) => (hojas[n] = crearHoja(n))
+};
+const ctx = {
+  SpreadsheetApp: { getActiveSpreadsheet: () => ss, flush() {} },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => ctx.__props[k] || null }) },
+  __props: {},
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => JSON.parse(s) }) },
+  Utilities: {
+    formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+  },
+  console
+};
+
+const get = (params) => ctx.doGet({ parameter: params });
+const post = (body) => ctx.doPost({ postData: { contents: JSON.stringify(body) } });
+const leerComidas = () => regSole.getRange(12, 2, 30, 1).getValues().map(r => r[0]);
+
+beforeAll(() => {
+  vm.createContext(ctx);
+  const dir = resolve(process.cwd(), 'apps-script');
+  // Mismo orden que en el editor (alfabético); ningún archivo depende de otro al cargarse
+  readdirSync(dir).filter(f => f.endsWith('.js')).sort().forEach(f => {
+    vm.runInContext(readFileSync(resolve(dir, f), 'utf8'), ctx, { filename: f });
+  });
+});
+
+describe('apps script', () => {
+  it('GET: alimentos, celdas inválidas, resumen y registros', () => {
+    const r = get({ usuario: 'Sole' });
+    expect(r.ok).toBe(true);
+    expect(r.data.alimentos).toHaveLength(4);
+    const cafe = r.data.alimentos.find(a => a.nombre === 'Café cortado');
+    expect(cafe).toMatchObject({ invalido: true, proteinas: 0, camposInvalidos: ['proteínas', 'carbos'] });
+    const banana = r.data.alimentos.find(a => a.nombre === 'Banana');
+    expect(banana).toMatchObject({ invalido: false, proteinas: 1.3, fibra: 3.1 });
+    const arroz = r.data.alimentos.find(a => a.nombre === 'Arroz blanco');
+    expect(arroz.camposInvalidos).toEqual(['fibra']);
+    expect(r.data.resumen.meta.kcal).toBe(1850);
+    expect(r.data.registros).toHaveLength(0);
+  });
+
+  it('addEntry y updateEntry (cantidad, mover de comida, filas protegidas)', () => {
+    let r = post({ action: 'addEntry', usuario: 'Sole', comida: 'Desayuno', alimento: 'Huevo entero', cantidad: 100 });
+    expect(r.ok).toBe(true);
+    expect('alimentos' in r.data).toBe(false);
+    expect(r.data.registros[0].rowIndex).toBe(12);
+    expect(Math.round(r.data.registros[0].kcal)).toBe(156);
+    post({ action: 'addEntry', usuario: 'Sole', comida: 'Merienda', alimento: 'Banana', cantidad: 120 });
+
+    r = post({ action: 'updateEntry', usuario: 'Sole', rowIndex: 12, cantidad: 150 });
+    expect(r.data.registros[0].cantidad).toBe(150);
+    r = post({ action: 'updateEntry', usuario: 'Sole', rowIndex: 20, cantidad: 150 });
+    expect(r.error).toContain('ya no existe');
+    r = post({ action: 'updateEntry', usuario: 'Sole', rowIndex: 7, cantidad: 150 });
+    expect(r.ok).toBe(false);
+    expect(regSole.get(7, 3)).toBe(1850);
+
+    r = post({ action: 'updateEntry', usuario: 'Sole', rowIndex: 12, cantidad: 120, comida: 'Merienda' });
+    expect(r.data.registros[0]).toMatchObject({ cantidad: 120, comida: 'Merienda' });
+    r = post({ action: 'updateEntry', usuario: 'Sole', rowIndex: 12, cantidad: 150 });
+    expect(r.data.registros[0].comida).toBe('Merienda');
+    post({ action: 'updateEntry', usuario: 'Sole', rowIndex: 12, cantidad: 150, comida: 'Desayuno' });
+  });
+
+  it('peso: crea la pestaña, uno por día y por usuario, rango válido', () => {
+    let r = get({ usuario: 'Sole', peso: '90' });
+    expect(r.data.pesos).toHaveLength(0);
+    expect(hojas.Peso).toBeUndefined();
+    r = post({ action: 'addWeight', usuario: 'Sole', peso: 72.4 });
+    expect(r.data.pesos).toEqual([expect.objectContaining({ peso: 72.4 })]);
+    r = post({ action: 'addWeight', usuario: 'Sole', peso: 72.1 });
+    expect(r.data.pesos).toEqual([expect.objectContaining({ peso: 72.1 })]);
+    post({ action: 'addWeight', usuario: 'Ivan', peso: 80 });
+    r = get({ usuario: 'Sole', peso: '90' });
+    expect(r.data.pesos).toEqual([expect.objectContaining({ peso: 72.1 })]);
+    r = post({ action: 'addWeight', usuario: 'Sole', peso: 7 });
+    expect(r.error).toContain('fuera de rango');
+  });
+
+  it('deleteEntry protege el resumen y addManualDish agrega el plato', () => {
+    let r = post({ action: 'deleteEntry', usuario: 'Sole', rowIndex: 6 });
+    expect(r.error).toContain('Fila inválida');
+    r = post({ action: 'addManualDish', usuario: 'Ivan', comida: 'Cena', nombrePlato: 'Ñoquis', kcal: 620, proteinas: 28, carbos: 75, grasas: 22, fibra: 5 });
+    expect(r.data.alimentos.some(a => a.nombre === 'Ñoquis' && a.porcionBase === 1)).toBe(true);
+    expect(r.data.registros[0].cantidad).toBe(1);
+  });
+
+  it('cierre del día: archiva, limpia y no duplica', () => {
+    ctx.limpiarRegistrosDiarios();
+    const hist = hojas.Historial;
+    const fechaEsperada = ctx.Utilities.formatDate(new Date(Date.now() - 6 * 3600 * 1000), TZ);
+    const filas = hist.getRange(2, 1, hist.getLastRow() - 1, 10).getValues();
+    expect(filas).toHaveLength(3);
+    expect(filas.every(f => f[0] === fechaEsperada)).toBe(true);
+    expect(filas.some(f => f[1] === 'Ivan' && f[3] === 'Ñoquis' && f[5] === 620)).toBe(true);
+    expect(get({ usuario: 'Sole' }).data.registros).toHaveLength(0);
+    expect(regSole.get(7, 3)).toBe(1850);
+    ctx.archivarDia();
+    expect(hist.getLastRow()).toBe(4);
+  });
+
+  it('getHistorial: días por usuario con totales', () => {
+    let r = get({ usuario: 'Sole', historial: '7' });
+    expect(r.data.dias).toHaveLength(1);
+    expect(r.data.dias[0].registros).toHaveLength(2);
+    expect(r.data.meta.kcal).toBe(1850);
+    expect(Math.round(r.data.dias[0].proteinas)).toBe(Math.round(6.5 * 3 + 1.3));
+    r = get({ usuario: 'Ivan', historial: '7' });
+    expect(r.data.dias[0].registros[0].alimento).toBe('Ñoquis');
+    expect(post({ action: 'otra', usuario: 'Sole' }).error).toContain('no reconocida');
+  });
+
+  it('addFood: por encabezados, como números y sin duplicados', () => {
+    let r = post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: 'Yogur griego', estado: 'Envasado', categoria: 'Lácteos', porcionBase: 100, medidaCasera: '1 pote', kcal: 97, proteinas: 9.5, carbos: 4, grasas: 5, fibra: '' } });
+    expect(r.data.alimentos.find(a => a.nombre === 'Yogur griego')).toMatchObject({ proteinas: 9.5, invalido: false, porcionBase: 100, medidaCasera: '1 pote' });
+    const fila = alim.getDataRange().getValues().find(f => f[2] === 'Yogur griego');
+    expect(fila[1]).toBe('Lácteos');
+    expect(typeof fila[7]).toBe('number');
+    expect(fila[11]).toBe('');
+    expect(post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: '  yogur GRIEGO ', porcionBase: 100, kcal: 1 } }).error).toContain('Ya existe');
+    expect(post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: 'X', porcionBase: 0, kcal: 1 } }).error).toContain('porción');
+    expect(post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: 'X', porcionBase: 100, kcal: -5 } }).error).toContain('inválido');
+  });
+
+  it('setGoals: escribe las metas, valida y no pisa fórmulas', () => {
+    let r = post({ action: 'setGoals', usuario: 'Ivan', metas: { kcal: 2300, proteinas: 170, carbos: 240, grasas: 70, fibra: 33 } });
+    expect(r.data.resumen.meta.proteinas).toBe(170);
+    expect(regIvan.get(7, 4)).toBe(170);
+    r = post({ action: 'setGoals', usuario: 'Ivan', metas: { kcal: 2300, proteinas: 0, carbos: 240, grasas: 70, fibra: 33 } });
+    expect(r.error).toContain('mayores a 0');
+    regSole.formulas = { '7,3': '=B2*30' };
+    r = post({ action: 'setGoals', usuario: 'Sole', metas: { kcal: 2000, proteinas: 150, carbos: 200, grasas: 60, fibra: 30 } });
+    expect(r.error).toContain('fórmulas');
+    expect(regSole.get(7, 4)).toBe(140);
+  });
+
+  it('clave: opcional, y cuando existe se exige en GET y POST', () => {
+    expect(get({ usuario: 'Sole' }).ok).toBe(true);
+    ctx.__props.CLAVE_APP = 'secreta';
+    expect(get({ usuario: 'Sole' }).error).toBe('CLAVE_INVALIDA');
+    expect(get({ usuario: 'Sole', clave: 'secreta' }).ok).toBe(true);
+    const r = post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: 120, clave: 'otra' });
+    expect(r.error).toBe('CLAVE_INVALIDA');
+    expect(leerComidas()).not.toContain('Cena');
+    expect(post({ action: 'addEntry', usuario: 'Sole', comida: 'Cena', alimento: 'Banana', cantidad: 120, clave: 'secreta' }).ok).toBe(true);
+  });
+});

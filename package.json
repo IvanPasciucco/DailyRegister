@@ -1,0 +1,30 @@
+{
+  "name": "daily-register",
+  "version": "1.0.0",
+  "description": "Registro diario de comidas (PWA) con Google Apps Script como API",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "gas:push": "clasp push",
+    "gas:deploy": "clasp push && clasp update-deployment AKfycbxg9SHAvk6byU1KO0tMehdIJtk7MnIfZgULCDFo5GyyKWORlx6cPV045pCvqMjeByoVig -d \"Publicado desde el repo\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IvanPasciucco/DailyRegister.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/IvanPasciucco/DailyRegister/issues"
+  },
+  "homepage": "https://github.com/IvanPasciucco/DailyRegister#readme",
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}

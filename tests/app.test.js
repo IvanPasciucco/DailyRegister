@@ -1,0 +1,382 @@
+// Prueba de punta a punta de la app contra el backend falso: se usa solo la pantalla
+// (tocar botones, escribir en campos), como lo haría una persona. Los pasos van en orden y comparten estado.
+import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { crearBackend } from './backend-falso.js';
+
+const b = crearBackend();
+const $ = (id) => document.getElementById(id);
+const esperar = (ms = 150) => new Promise(r => setTimeout(r, ms));
+const alertas = [];
+const confirmes = [];
+let respuestaPrompt = null;
+let confirmar = true;
+let copiado = '';
+let estado;
+
+// ---------- Ayudas para usar la pantalla ----------
+const escribir = (el, valor) => { el.value = valor; el.dispatchEvent(new Event('input', { bubbles: true })); };
+const cambiar = (el, valor) => { el.value = valor; el.dispatchEvent(new Event('change', { bubbles: true })); };
+const tocar = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+const lista = () => [...document.querySelectorAll('#listaRegistros .item')].map(e =>
+  e.querySelector('.title').textContent.replace('✎', '').replace(/\s+/g, ' ').trim() + (e.classList.contains('pendiente') ? ' [PEND]' : ''));
+const buscar = (t) => {
+  escribir($('buscador'), t);
+  return [...document.querySelectorAll('#resultados .resultado:not(.nuevo)')].map(x => x.dataset.nombre);
+};
+const elegido = () => ($('seleccion').querySelector('b') || {}).textContent || '';
+const porUnidad = () => $('modoUnidades').classList.contains('active');
+const chip = (texto) => [...document.querySelectorAll('.fav-chip')].find(c => c.textContent === texto);
+const grupo = (comida) => [...document.querySelectorAll('.meal-group')].find(g => g.querySelector('.meal-title').textContent.startsWith(comida));
+const editable = (alimento) => [...document.querySelectorAll('.item-info.editable')].find(e => e.textContent.includes(alimento));
+const ultimoPost = () => b.posts[b.posts.length - 1];
+const enZona = (zona, accion) => $(zona).querySelector(`[data-accion="${accion}"]`);
+
+beforeAll(async () => {
+  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+  document.body.innerHTML = html.split('<body>')[1].split('</body>')[0].replace(/<script[\s\S]*?<\/script>/g, '');
+  document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#1a73e8">');
+  localStorage.clear();
+
+  globalThis.fetch = b.fetch;
+  window.alert = (m) => { alertas.push(String(m)); };
+  window.prompt = () => respuestaPrompt;
+  window.confirm = (m) => { confirmes.push(String(m)); return confirmar; };
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => b.online });
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { copiado = t; } } });
+
+  ({ estado } = await import('../src/estado.js'));
+  await import('../src/main.js');
+  await esperar(250);
+});
+
+describe('app', () => {
+  it('carga el día, el historial y el peso al abrir', () => {
+    expect(lista()).toHaveLength(3);
+    expect($('mProt').textContent).toContain('/140g');
+    expect(b.gets.some(g => g.includes('historial=30'))).toBe(true);
+    expect(b.gets.some(g => g.includes('peso=90'))).toBe(true);
+    expect(elegido()).toBe('');
+  });
+
+  it('buscador: palabras en cualquier orden, por estado y alta de alimento nuevo', () => {
+    expect(buscar('leche cafe')).toEqual(['Café con leche descremada']);
+    expect(buscar('cocido')).toContain('Arroz blanco');
+    expect(document.querySelector('#resultados .resultado.nuevo').textContent).toContain('cocido');
+  });
+
+  it('tocar un resultado lo elige, se puede quitar y Enter elige el primero', () => {
+    buscar('cocido');
+    tocar(document.querySelector('#resultados .resultado[data-nombre="Arroz blanco"]'));
+    expect(elegido()).toBe('Arroz blanco');
+    expect($('buscador').value).toBe('');
+
+    tocar($('seleccion').querySelector('button'));
+    expect(elegido()).toBe('');
+    expect($('seleccion').classList.contains('vacia')).toBe(true);
+
+    $('buscador').value = 'bana';
+    $('buscador').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(elegido()).toBe('Banana');
+  });
+
+  it('chip + guardado optimista + confirmación del servidor', async () => {
+    tocar(chip('Banana'));
+    expect(elegido()).toBe('Banana');
+    expect($('cantidad').value).toBe('1');
+    expect(porUnidad()).toBe(true);
+
+    escribir($('cantidad'), '2');
+    tocar($('btnAdd'));
+    expect(lista()).toContain('Banana (240g) [PEND]');
+    expect(elegido()).toBe('');
+
+    await esperar();
+    expect(lista()).toHaveLength(4);
+    expect(lista().some(t => t.includes('[PEND]'))).toBe(false);
+    // La respuesta del guardado no trae la Tabla de Alimentos: se conserva la que había
+    expect(estado.alimentos).toHaveLength(b.alimentos.length);
+  });
+
+  it('lo más usado aparece primero y recuerda la última cantidad', () => {
+    expect(buscar('a')[0]).toBe('Banana');
+    tocar(document.querySelector('#resultados .resultado[data-nombre="Banana"]'));
+    expect($('cantidad').value).toBe('2');
+    expect(porUnidad()).toBe(true);
+  });
+
+  it('muestra el % de proteína de cada comida', () => {
+    expect([...document.querySelectorAll('.meal-sub')].some(s => /\(\d+%\)/.test(s.textContent))).toBe(true);
+  });
+
+  it('historial: días, gráficos, racha y escape de nombres', () => {
+    expect(document.querySelectorAll('#historial details.hist-dia')).toHaveLength(3);
+    expect(document.querySelectorAll('#graficos .grafico')).toHaveLength(2);
+    expect(document.querySelectorAll('#graficos .g-hit')).toHaveLength(14);
+    expect(document.querySelectorAll('#graficos path.g-bar.hoy')).toHaveLength(2);
+    expect(document.querySelector('#graficos .g-meta')).not.toBeNull();
+
+    tocar(document.querySelectorAll('#graficos .g-hit')[5]);
+    expect(document.querySelector('#graficos .g-detalle').textContent).toMatch(/\d{2}\/\d{2} · 1\.900 kcal/);
+
+    expect($('racha').textContent).toContain('2 días seguidos');
+    expect($('racha').textContent).toContain('falta hoy');
+    expect(document.querySelector('#historial script')).toBeNull();
+    expect($('historial').textContent).toContain('Pizza <script>');
+    expect($('historial').textContent).toContain('Proteína por comida: Desayuno 26g');
+  });
+
+  it('repetir la comida de ayer (sin los alimentos inválidos)', async () => {
+    cambiar($('comida'), 'Desayuno');
+    expect($('btnRepetirAyer').style.display).toBe('block');
+    expect($('btnRepetirAyer').textContent).toContain('desayuno de ayer (1 alimento)');
+    cambiar($('comida'), 'Almuerzo');
+    expect($('btnRepetirAyer').style.display).toBe('none');
+
+    cambiar($('comida'), 'Desayuno');
+    const antes = b.vivas().length;
+    tocar($('btnRepetirAyer'));
+    await esperar();
+    expect(b.vivas()).toHaveLength(antes + 1);
+    expect(b.vivas().some(f => f.comida === 'Desayuno' && f.alimento === 'Huevo entero' && f.cantidad === 100 && b.filas.indexOf(f) > 2)).toBe(true);
+  });
+
+  it('metas: precarga, guarda y respeta las fórmulas de la planilla', async () => {
+    tocar(enZona('tarjetaResumen', 'metas'));
+    expect($('metaKcal').value).toBe('1850');
+    expect($('metaProt').value).toBe('140');
+    $('metaProt').value = '150';
+    tocar($('btnMetas'));
+    await esperar();
+    expect(b.meta.proteinas).toBe(150);
+    expect($('mProt').textContent).toContain('/150g');
+    expect($('panelMetas').style.display).toBe('none');
+
+    b.metasSonFormulas = true;
+    tocar(enZona('tarjetaResumen', 'metas'));
+    $('metaProt').value = '160';
+    tocar($('btnMetas'));
+    await esperar();
+    expect(b.meta.proteinas).toBe(150);
+    expect(alertas.some(a => a.includes('fórmulas'))).toBe(true);
+    b.metasSonFormulas = false;
+    tocar(enZona('tarjetaResumen', 'metas'));
+  });
+
+  it('alimento nuevo: desde la búsqueda, con números, controles y sin duplicados', async () => {
+    buscar('yogur griego');
+    tocar(document.querySelector('#resultados .resultado.nuevo'));
+    expect($('panelAlimento').style.display).toBe('block');
+    expect($('aNombre').value).toBe('yogur griego');
+    expect($('listaCategorias').querySelectorAll('option').length).toBeGreaterThanOrEqual(5);
+
+    Object.entries({ aNombre: 'Yogur griego natural', aEstado: 'Envasado', aCategoria: 'Lácteos', aPorcion: '100', aCasera: '1 pote', aKcal: '97', aProt: '9', aCarb: '4', aGras: '5', aFib: '' })
+      .forEach(([id, v]) => { $(id).value = v; });
+    const nAntes = b.posts.length;
+    tocar($('btnAlimento'));
+    await esperar();
+    expect(b.posts.slice(nAntes).map(p => p.action)).toEqual(['addFood']);
+    expect(ultimoPost().alimento.proteinas).toBe(9);
+    expect(typeof ultimoPost().alimento.kcal).toBe('number');
+    expect(elegido()).toBe('Yogur griego natural');
+    expect($('panelAlimento').style.display).toBe('none');
+
+    tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+    Object.entries({ aNombre: 'Raro', aPorcion: '100', aKcal: '100', aProt: '80', aCarb: '50', aGras: '0' }).forEach(([id, v]) => { $(id).value = v; });
+    confirmar = false;
+    const n = b.posts.length;
+    tocar($('btnAlimento'));
+    await esperar(50);
+    expect(b.posts).toHaveLength(n);
+    expect(confirmes.some(c => c.includes('suman'))).toBe(true);
+
+    confirmar = true;
+    $('aNombre').value = 'banana';
+    tocar($('btnAlimento'));
+    await esperar(50);
+    expect(b.posts).toHaveLength(n);
+    expect(alertas.some(a => a.includes('Ya existe'))).toBe(true);
+    tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+  });
+
+  it('avisa cuando un alimento tiene datos inválidos en la planilla', () => {
+    buscar('cortado');
+    tocar(document.querySelector('#resultados .resultado[data-nombre="Café cortado"]'));
+    expect($('previewBox').textContent).toContain('proteínas, carbos');
+  });
+
+  it('borrar con deshacer no envía nada', async () => {
+    const n = b.posts.length;
+    tocar(document.querySelector('#listaRegistros .btn-del'));
+    expect($('toast').style.display).toBe('flex');
+    tocar($('toast').querySelector('button'));
+    await esperar(80);
+    expect(b.posts).toHaveLength(n);
+    expect($('toast').style.display).toBe('none');
+  });
+
+  it('editar: cambia la cantidad y mueve a otra comida', async () => {
+    tocar(editable('Arroz blanco'));
+    expect($('hojaEditar').style.display).toBe('flex');
+    expect($('edCantidad').value).toBe('200');
+    expect($('edComida').value).toBe('Almuerzo');
+
+    $('edCantidad').value = '180';
+    $('edComida').value = 'Merienda';
+    tocar(enZona('hojaEditar', 'guardar'));
+    expect($('hojaEditar').style.display).toBe('none');
+    expect(lista()).toContain('Arroz blanco (180) [PEND]');
+
+    await esperar();
+    const arroz = b.vivas().find(f => f.alimento === 'Arroz blanco');
+    expect(arroz.cantidad).toBe(180);
+    expect(arroz.comida).toBe('Merienda');
+    expect(grupo('Merienda').textContent).toContain('Arroz blanco');
+
+    const n = b.posts.length;
+    tocar(editable('Arroz blanco'));
+    tocar(enZona('hojaEditar', 'guardar'));
+    expect(b.posts).toHaveLength(n);
+    expect(estado.cola).toHaveLength(0);
+  });
+
+  it('combos: guardar una comida, cargarla en otra y borrarla', async () => {
+    respuestaPrompt = 'Mi desayuno';
+    tocar(grupo('Desayuno').querySelector('.btn-mini'));
+    const combos = JSON.parse(localStorage.getItem('combos_Sole'));
+    expect(combos).toHaveLength(1);
+    expect(combos[0].nombre).toBe('Mi desayuno');
+    expect(combos[0].items.length).toBeGreaterThanOrEqual(2);
+    expect(document.querySelector('.fav-chip.combo').textContent).toContain('Mi desayuno');
+
+    cambiar($('comida'), 'Cena');
+    const antes = b.vivas().length;
+    tocar(document.querySelector('.fav-chip.combo'));
+    await esperar(250);
+    expect(b.vivas().filter(f => f.comida === 'Cena')).toHaveLength(combos[0].items.length);
+    expect(b.vivas()).toHaveLength(antes + combos[0].items.length);
+
+    tocar($('linkCombos'));
+    expect(document.querySelectorAll('#panelCombos .combo-fila')).toHaveLength(1);
+    tocar(document.querySelector('#panelCombos .btn-del'));
+    expect(JSON.parse(localStorage.getItem('combos_Sole'))).toHaveLength(0);
+    expect(document.querySelector('.fav-chip.combo')).toBeNull();
+    expect($('linkCombos').style.display).toBe('none');
+  });
+
+  it('sugerencias de proteína: sin inválidos y listas para agregar', () => {
+    const sug = $('sugerencia');
+    expect(sug.textContent).toContain('Para llegar a la proteína');
+    expect(sug.querySelectorAll('.sug').length).toBeGreaterThanOrEqual(1);
+    expect(sug.textContent).not.toContain('Café cortado');
+    expect(sug.textContent).not.toContain('Te con leche');
+    const s = sug.querySelector('.sug');
+    const { nombre, valor } = s.dataset;
+    tocar(s);
+    expect(elegido()).toBe(nombre);
+    expect($('cantidad').value).toBe(valor);
+  });
+
+  it('peso: último valor, cambio semanal, gráfico y guardado', async () => {
+    expect($('pesoInfo').textContent).toContain('72,6 kg');
+    expect($('pesoInfo').textContent).toContain('−0,8 kg');
+    expect($('pesoInfo').textContent).toContain('Calorías promedio de la última semana');
+    expect(document.querySelectorAll('#pesoGrafico circle.g-punto')).toHaveLength(3);
+    expect(document.querySelector('#pesoGrafico polyline.g-linea')).not.toBeNull();
+
+    $('pesoInput').value = '15';
+    tocar($('btnPeso'));
+    expect(alertas.some(a => a.includes('Ingresá el peso'))).toBe(true);
+
+    $('pesoInput').value = '72.2';
+    tocar($('btnPeso'));
+    await esperar();
+    expect(ultimoPost()).toMatchObject({ action: 'addWeight', peso: 72.2 });
+    expect($('pesoInfo').textContent).toContain('72,2 kg');
+  });
+
+  it('resumen semanal para compartir', async () => {
+    expect($('btnSemana').style.display).toBe('block');
+    tocar($('btnSemana'));
+    await esperar(50);
+    expect(copiado.startsWith('Resumen semanal de Sole')).toBe(true);
+    expect(copiado).toContain('Promedio: 1.900 kcal');
+    // la meta de proteína ya es 150 (paso de metas): de 150, 145 y 100 cumple uno
+    expect(copiado).toContain('Días cumpliendo proteína: 1 de 3');
+    expect(copiado).toContain('  Desayuno: Huevo entero (100g)');
+    expect(copiado).toContain('Peso: 72,6 kg');
+  });
+
+  it('código de barras: completa desde Open Food Facts y avisa errores', async () => {
+    tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+    respuestaPrompt = '7790000000001';   // en jsdom no hay cámara: se escribe el número
+    tocar(enZona('zonaAlimentoNuevo', 'escanear'));
+    await esperar(100);
+    expect($('aNombre').value).toBe('Yogur bebible - Marca X');
+    expect($('aKcal').value).toBe('62.4');
+    expect($('aCarb').value).toBe('9.9');
+    expect($('aCasera').value).toBe('200 ml');
+    expect($('aPorcion').value).toBe('100');
+    expect($('avisoEscaneo').textContent).toContain('Revisalos');
+
+    respuestaPrompt = '7790000000999';
+    tocar(enZona('zonaAlimentoNuevo', 'escanear'));
+    await esperar(100);
+    expect($('avisoEscaneo').textContent).toContain('No encontré');
+
+    respuestaPrompt = '123';
+    tocar(enZona('zonaAlimentoNuevo', 'escanear'));
+    await esperar(20);
+    expect(alertas.some(a => a.includes('entre 8 y 14'))).toBe(true);
+    tocar(enZona('zonaAlimentoNuevo', 'abrir'));
+  });
+
+  it('modo oscuro: alterna, lo recuerda y cambia el color de la barra', () => {
+    const antes = document.body.classList.contains('dark');
+    tocar($('btnOscuro'));
+    expect(document.body.classList.contains('dark')).toBe(!antes);
+    expect(localStorage.getItem('modoOscuro')).toBe(antes ? 'no' : 'si');
+    expect($('btnOscuro').textContent).toBe(antes ? '🌙' : '☀️');
+    expect(document.querySelector('meta[name=theme-color]').content).toBe(antes ? '#d96b93' : '#2a2327');
+    tocar($('btnOscuro'));
+  });
+
+  it('cambiar de usuario aplica su tema y carga sus datos', async () => {
+    tocar($('btnIvan'));
+    expect($('titulo').textContent).toBe('Registro de Iván');
+    expect(document.body.classList.contains('theme-ivan')).toBe(true);
+    await esperar(250);
+    expect(b.gets.some(g => g.includes('usuario=Ivan'))).toBe(true);
+    tocar($('btnSole'));
+    expect(document.body.classList.contains('theme-sole')).toBe(true);
+    await esperar(250);
+  });
+
+  it('clave: la pide, la manda y no pierde cargas si es incorrecta', async () => {
+    const { cargarDatos } = await import('../src/servicios/dia.js');
+    const { procesarCola } = await import('../src/servicios/cola.js');
+    b.claveRequerida = 'secreta';
+    respuestaPrompt = 'secreta';
+    await cargarDatos();
+    expect(localStorage.getItem('claveApp')).toBe('secreta');
+    expect(b.gets[b.gets.length - 1]).toContain('clave=secreta');
+
+    tocar(chip('Banana'));
+    tocar($('btnAdd'));
+    await esperar();
+    expect(ultimoPost().clave).toBe('secreta');
+
+    localStorage.setItem('claveApp', 'mala');
+    respuestaPrompt = null;
+    tocar(chip('Banana'));
+    tocar($('btnAdd'));
+    await esperar();
+    expect(estado.cola).toHaveLength(1);
+    expect(lista().some(t => t.includes('[PEND]'))).toBe(true);
+
+    respuestaPrompt = 'secreta';
+    await procesarCola();
+    expect(estado.cola).toHaveLength(0);
+  });
+});

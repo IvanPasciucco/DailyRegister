@@ -1,8 +1,9 @@
 // Guarda la app (no los datos) para que abra sin señal.
 // Estrategia "red primero": con conexión siempre trae la versión nueva; sin conexión usa la guardada.
-// IMPORTANTE: cambiar CACHE en cada versión publicada; así la app abierta muestra "Hay una versión nueva".
-const CACHE = 'dailyregister-v4';
-const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+// Este archivo es una plantilla: al compilar (vite.config.js) se completan la versión y la lista de archivos,
+// así cada publicación tiene su propia caché y la app abierta muestra "Hay una versión nueva".
+const CACHE = 'dailyregister-__VERSION__';
+const ARCHIVOS = __ARCHIVOS__;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)));
