@@ -67,8 +67,9 @@ function doGet(e) {
   try {
     verificarClave(e && e.parameter && e.parameter.clave);
     const usuario = (e && e.parameter && e.parameter.usuario) ? e.parameter.usuario : 'Sole';
-    const data = (e && e.parameter && e.parameter.historial)
-      ? getHistorial(usuario, e.parameter.historial)
+    const p = (e && e.parameter) || {};
+    const data = p.historial ? getHistorial(usuario, p.historial)
+      : p.peso ? getPesos(usuario, p.peso)
       : getData(usuario);
     return jsonResponse({ ok: true, data: data });
   } catch (err) {
@@ -94,7 +95,9 @@ function doPost(e) {
     } else if (action === 'setGoals') {
       data = setGoals(usuario, body.metas);
     } else if (action === 'updateEntry') {
-      data = updateEntry(usuario, body.rowIndex, body.cantidad);
+      data = updateEntry(usuario, body.rowIndex, body.cantidad, body.comida);
+    } else if (action === 'addWeight') {
+      data = addWeight(usuario, body.peso);
     } else if (action === 'addEntry') {
       data = addEntry(usuario, body.comida, body.alimento, body.cantidad);
     } else if (action === 'addManualDish') {
@@ -352,6 +355,57 @@ function getHistorial(usuario, dias) {
   return { usuario: user, meta, dias: lista };
 }
 
+// ---------- Peso corporal (pestaña "Peso": Fecha | Usuario | Peso kg, una medición por día) ----------
+
+const SHEET_PESO = 'Peso';
+
+function getPesoSheet(ss) {
+  let sh = ss.getSheetByName(SHEET_PESO);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_PESO);
+    sh.getRange(1, 1, 1, 3).setValues([['Fecha', 'Usuario', 'Peso (kg)']]);
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+  }
+  return sh;
+}
+
+function leerPesos(sh, user) {
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues()
+    .map((v, i) => ({ fila: i + 2, fecha: fechaComoTexto(v[0], ZONA_HORARIA), usuario: String(v[1]), peso: Number(v[2]) }))
+    .filter(x => x.usuario === user && x.peso > 0 && x.fecha);
+}
+
+// Últimos N días de peso del usuario, del más viejo al más nuevo
+function getPesos(usuario, dias) {
+  const user = SHEETS_POR_USUARIO[usuario] ? usuario : 'Sole';
+  const n = Math.min(Math.max(Number(dias) || 90, 1), 730);
+  const desde = Utilities.formatDate(new Date(Date.now() - n * 24 * 3600 * 1000), ZONA_HORARIA, 'yyyy-MM-dd');
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PESO);
+  const pesos = sh ? leerPesos(sh, user).filter(x => x.fecha >= desde) : [];
+  pesos.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
+  return { usuario: user, pesos: pesos.map(x => ({ fecha: x.fecha, peso: x.peso })) };
+}
+
+// Registra el peso de hoy (si ya había uno hoy, lo reemplaza)
+function addWeight(usuario, peso) {
+  const user = SHEETS_POR_USUARIO[usuario] ? usuario : 'Sole';
+  const kg = Number(peso);
+  if (!(kg >= 20 && kg <= 400)) throw new Error('Peso fuera de rango: ' + peso);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = getPesoSheet(ss);
+  const hoy = Utilities.formatDate(new Date(), ZONA_HORARIA, 'yyyy-MM-dd');
+  const existente = leerPesos(sh, user).find(x => x.fecha === hoy);
+  if (existente) {
+    sh.getRange(existente.fila, 3).setValue(kg);
+  } else {
+    sh.getRange(sh.getLastRow() + 1, 1, 1, 3).setValues([[hoy, user, kg]]);
+  }
+  SpreadsheetApp.flush();
+  return getPesos(user, 90);
+}
+
 function limpiarRegistrosDiarios() {
   // Primero se guarda el día en Historial; si falla, no se borra nada
   archivarDia();
@@ -401,17 +455,20 @@ function addEntry(usuario, comida, alimento, cantidad) {
 }
 
 // Cambia solo la cantidad de un registro existente (las fórmulas recalculan el resto)
-function updateEntry(usuario, rowIndex, cantidad) {
+// comida es opcional: si viene, también mueve el registro a esa comida
+function updateEntry(usuario, rowIndex, cantidad, comida) {
   const fila = Number(rowIndex);
   const n = Number(cantidad);
   if (!fila || fila < FILA_INICIO_CARGA) throw new Error('Fila inválida: ' + rowIndex);
   if (!(n > 0)) throw new Error('La cantidad tiene que ser mayor a 0.');
+  const nuevaComida = comida == null ? '' : String(comida).trim();
 
   const shReg = getSheetForUser(usuario);
   if (String(shReg.getRange(fila, COL_ALIMENTO).getValue()).trim() === '') {
     throw new Error('Ese registro ya no existe. Actualizá la app.');
   }
   shReg.getRange(fila, COL_CANTIDAD).setValue(n);
+  if (nuevaComida) shReg.getRange(fila, COL_COMIDA).setValue(nuevaComida);
 
   SpreadsheetApp.flush();
   return getData(usuario, { alimentos: false });

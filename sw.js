@@ -1,6 +1,7 @@
 // Guarda la app (no los datos) para que abra sin señal.
 // Estrategia "red primero": con conexión siempre trae la versión nueva; sin conexión usa la guardada.
-const CACHE = 'dailyregister-v3';
+// IMPORTANTE: cambiar CACHE en cada versión publicada; así la app abierta muestra "Hay una versión nueva".
+const CACHE = 'dailyregister-v4';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -21,8 +22,9 @@ self.addEventListener('fetch', (event) => {
   // Solo archivos propios por GET; las llamadas a Google Apps Script van directo a la red
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
+  // cache: 'no-cache' le pregunta siempre al servidor si cambió (evita los 10 minutos de caché de GitHub Pages)
   event.respondWith(
-    fetch(req)
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
         if (res.ok) {
           const copia = res.clone();

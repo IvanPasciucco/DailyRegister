@@ -249,6 +249,38 @@
     .g-detalle { font-size: 12px; color: var(--muted); min-height: 16px; text-align: center; }
     .g-detalle b { color: var(--text); }
 
+    /* Aviso de versión nueva */
+    .aviso-version { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--primary); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+    .aviso-version button { flex: none; min-height: 36px; border: none; border-radius: 8px; padding: 8px 14px; background: #fff; color: var(--primary); font-weight: 700; cursor: pointer; }
+
+    /* Combos y botones chicos */
+    .fav-chip.combo { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-mini { background: var(--card); color: var(--primary); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; margin-left: 6px; }
+    .combo-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .combo-fila:last-child { border-bottom: none; }
+
+    /* Sugerencias para llegar a la proteína */
+    .sugerencia { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; }
+    .sugerencia .sugs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+    .sug { min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--primary-soft); color: var(--text); font-size: 12px; cursor: pointer; text-align: left; }
+    .sug b { color: var(--primary); }
+
+    /* Hoja para editar un registro */
+    .hoja-fondo { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+    .hoja { width: 100%; max-width: 500px; background: var(--card); color: var(--text); border-radius: 18px 18px 0 0; padding: 16px 16px 24px; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2); }
+    .hoja-titulo { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+
+    /* Escáner de código de barras */
+    .escaner { position: fixed; inset: 0; background: #000; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 14px; }
+    .escaner video { width: 100%; max-width: 480px; border-radius: 12px; }
+    .escaner p { color: #fff; font-size: 14px; margin: 0; text-align: center; }
+
+    /* Gráfico de peso (línea de una serie) */
+    .g-linea { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .g-punto { fill: var(--primary); stroke: var(--card); stroke-width: 2; }
+    .peso-info { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+    .peso-info b { color: var(--text); font-size: 18px; }
+
     /* Modo oscuro: pasos propios de cada tema (validados contra la tarjeta oscura) */
     body.dark.theme-sole {
       --bg: #1c1619; --card: #2a2327; --primary: #de6f9a; --primary-soft: #3b2b33;
@@ -281,6 +313,11 @@
       <button class="user-btn" id="btnIvan" onclick="cambiarUsuario('Ivan')">Ivan</button>
     </div>
 
+    <div class="aviso-version" id="avisoVersion" style="display:none;">
+      <span>Hay una versión nueva de la app</span>
+      <button type="button" onclick="location.reload()">Actualizar</button>
+    </div>
+
     <div class="estado-red" id="estadoRed" style="display:none;"></div>
 
     <div class="card">
@@ -301,6 +338,7 @@
       </div>
       <div class="faltan" id="faltan"></div>
       <div class="racha" id="racha"></div>
+      <div class="sugerencia" id="sugerencia"></div>
 
       <button type="button" class="btn-link" onclick="toggleMetas()">Editar metas</button>
       <div id="panelMetas" class="panel" style="display:none;">
@@ -329,6 +367,8 @@
       <button type="button" class="btn-secondary" id="btnRepetirAyer" style="display:none;" onclick="repetirComidaAyer()"></button>
 
       <div class="fav-row" id="favRow" style="display:none;"></div>
+      <button type="button" class="btn-link" id="linkCombos" style="display:none; margin-top:0;" onclick="toggleCombos()">Administrar combos</button>
+      <div id="panelCombos" class="panel" style="display:none; margin-top:4px;"></div>
 
       <label for="buscador">Buscar y elegir alimento</label>
       <input type="text" id="buscador" placeholder="Ej: pollo, arroz, huevo..." autocomplete="off" oninput="onBuscar()" onkeydown="onBuscadorTecla(event)">
@@ -394,6 +434,8 @@
         </button>
 
         <div id="panelAlimento" class="panel" style="display:none;">
+          <button type="button" class="btn-secondary" style="margin-top:0;" onclick="escanearCodigo()">📷 Escanear código de barras</button>
+          <div id="avisoEscaneo" style="font-size:12px; color:var(--muted); margin-top:6px; display:none;"></div>
           <label for="aNombre">Nombre</label>
           <input type="text" id="aNombre" placeholder="Ej: Yogur griego natural">
           <div class="grid-2">
@@ -442,7 +484,44 @@
       <h2>Últimos 7 días</h2>
       <div id="graficos"></div>
       <div id="historial"></div>
+      <button type="button" class="btn-secondary" id="btnSemana" style="display:none;" onclick="compartirSemana()">Compartir resumen de la semana</button>
     </div>
+
+    <div class="card">
+      <h2>Peso</h2>
+      <div class="peso-info" id="pesoInfo">Cargando...</div>
+      <div id="pesoGrafico"></div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <input type="number" id="pesoInput" inputmode="decimal" placeholder="Peso de hoy (kg)" step="0.1">
+        <button type="button" class="btn-add" id="btnPeso" style="margin-top:0; width:auto; flex:none; padding:12px 18px;" onclick="guardarPeso()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hoja-fondo" id="hojaEditar" style="display:none;" onclick="if (event.target === this) cerrarEdicion()">
+    <div class="hoja">
+      <div class="hoja-titulo" id="edTitulo"></div>
+      <label for="edCantidad" id="edLabel">Cantidad</label>
+      <input type="number" id="edCantidad" inputmode="decimal">
+      <label for="edComida">Comida</label>
+      <select id="edComida">
+        <option value="Desayuno">Desayuno</option>
+        <option value="Almuerzo">Almuerzo</option>
+        <option value="Merienda">Merienda</option>
+        <option value="Cena">Cena</option>
+        <option value="Colación">Colación</option>
+      </select>
+      <div class="grid-2" style="margin-top:14px;">
+        <button type="button" class="btn-secondary" style="margin-top:0;" onclick="cerrarEdicion()">Cancelar</button>
+        <button type="button" class="btn-add" style="margin-top:0;" onclick="guardarEdicion()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="escaner" id="escaner" style="display:none;">
+    <video id="escanerVideo" playsinline muted></video>
+    <p>Apuntá al código de barras del envase</p>
+    <button type="button" class="btn-secondary" style="max-width:300px;" onclick="cerrarEscaner()">Cancelar</button>
   </div>
 
   <div class="toast" id="toast" style="display:none;">
@@ -510,8 +589,14 @@
     }
 
     // Registrar Service Worker para que sea PWA instalable
+    // Si con la app abierta se publica una versión nueva (cambia sw.js), se avisa con un cartel
+    let swRegistro = null;
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      const habiaVersion = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('./sw.js').then(reg => { swRegistro = reg; }).catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (habiaVersion) document.getElementById('avisoVersion').style.display = 'flex';
+      });
     }
 
     // Clave de acceso: se escribe una vez por teléfono y queda guardada acá (no en el código, que es público)
@@ -566,6 +651,7 @@
       usuarioActual = nuevoUsuario;
       localStorage.setItem('usuarioRegistro', usuarioActual);
       resetHistorial();
+      resetPeso();
       actualizarBotonesUsuario();
       cargarDatos();
       aplicarTema();
@@ -605,6 +691,10 @@
         const copiaHist = leerJSON('hist_' + usuario, null);
         if (copiaHist && copiaHist.usuario === usuario && Array.isArray(copiaHist.dias)) historialData = copiaHist;
       }
+      if (!pesosData || pesosData.usuario !== usuario) {
+        const copiaPeso = leerJSON('pesos_' + usuario, null);
+        if (copiaPeso && copiaPeso.usuario === usuario && Array.isArray(copiaPeso.pesos)) { pesosData = copiaPeso; renderPeso(); }
+      }
 
       if (hayCache) {
         renderData(datosDeCache(cache));
@@ -619,6 +709,7 @@
         if ((escriturasOk[usuario] || 0) === marca) recibirDatos(usuario, data);
         // El historial se pide después del día (así, si falta la clave, se pide una sola vez)
         if (historialPedido !== usuario && usuario === usuarioActual) cargarHistorial();
+        if (pesosPedido !== usuario && usuario === usuarioActual) cargarPesos();
       } catch (err) {
         if (esErrorDeClave(err)) {
           if (pedirClave()) return cargarDatos();
@@ -741,6 +832,7 @@
           const k = (Number(r.cantidad) || 0) > 0 ? op.payload.cantidad / r.cantidad : 1;
           editados.set(r, {
             ...r, cantidad: op.payload.cantidad, pendiente: true,
+            comida: op.payload.comida || r.comida,
             kcal: r.kcal * k, proteinas: r.proteinas * k, carbos: r.carbos * k, grasas: r.grasas * k
           });
         });
@@ -748,27 +840,50 @@
       return registros.filter(r => !usados.has(r)).map(r => editados.get(r) || r);
     }
 
+    // Editar un registro: hoja con cantidad y comida (para moverlo, ej. de Almuerzo a Merienda)
+    let registroEditando = null;
+
     function editar(idx) {
       const r = filasLista[idx];
       if (!r || r.pendiente) return;
+      registroEditando = r;
       const a = allAlimentos.find(x => x.nombre === r.alimento);
       const esPlato = a && a.porcionBase <= 1;
-      const txt = prompt(
-        esPlato ? `Porciones de "${r.alimento}"` : `Gramos de "${r.alimento}"`,
-        String(r.cantidad)
-      );
-      if (txt === null) return;
-      const n = parseFloat(String(txt).replace(',', '.'));
-      if (!(n > 0)) return alert('La cantidad tiene que ser un número mayor a 0.');
-      if (n === Number(r.cantidad)) return;
+      document.getElementById('edTitulo').textContent = r.alimento;
+      document.getElementById('edLabel').textContent = esPlato ? 'Porciones' : 'Cantidad (g o ml)';
+      document.getElementById('edCantidad').value = r.cantidad;
+      const sel = document.getElementById('edComida');
+      if (![...sel.options].some(o => o.value === r.comida)) {
+        sel.insertAdjacentHTML('beforeend', `<option value="${esc(r.comida)}">${esc(r.comida)}</option>`);
+      }
+      sel.value = r.comida;
+      document.getElementById('hojaEditar').style.display = 'flex';
+    }
 
+    function cerrarEdicion() {
+      registroEditando = null;
+      document.getElementById('hojaEditar').style.display = 'none';
+    }
+
+    function guardarEdicion() {
+      const r = registroEditando;
+      if (!r) return cerrarEdicion();
+      const n = parseFloat(String(document.getElementById('edCantidad').value).replace(',', '.'));
+      if (!(n > 0)) return alert('La cantidad tiene que ser un número mayor a 0.');
+      const comida = document.getElementById('edComida').value;
+      const cambiaComida = comida && comida !== r.comida;
+      if (n === Number(r.cantidad) && !cambiaComida) return cerrarEdicion();
+
+      const payload = { action: 'updateEntry', usuario: usuarioActual, cantidad: n };
+      if (cambiaComida) payload.comida = comida;
       encolar({
         tipo: 'update',
         usuario: usuarioActual,
         descripcion: 'editar ' + r.alimento,
-        payload: { action: 'updateEntry', usuario: usuarioActual, cantidad: n },
+        payload,
         match: { rowIndex: r.rowIndex, alimento: r.alimento, comida: r.comida, cantidad: r.cantidad }
       });
+      cerrarEdicion();
     }
 
     function borrar(idx) {
@@ -868,6 +983,64 @@
         ? 'Te faltan ' + partes.join(' y ')
         : 'Metas de proteína y fibra cumplidas ✓';
       renderRacha();
+      renderSugerencia(c, m);
+    }
+
+    // Qué comer para llegar a la proteína: alimentos con mucha proteína por caloría,
+    // preferentemente entre los que ya usa cada uno, con la cantidad que haría falta
+    function renderSugerencia(c, m) {
+      const el = document.getElementById('sugerencia');
+      const falta = (Number(m.proteinas) || 0) - (Number(c.proteinas) || 0);
+      if (falta < 10 || !allAlimentos.length) { el.innerHTML = ''; return; }
+      const prefs = leerPrefs();
+      const candidatos = allAlimentos.filter(a => !camposInvalidos(a).length && a.kcal > 0 && a.proteinas > 0 &&
+        a.porcionBase > 1 && a.proteinas / a.kcal >= 0.08);
+      const usados = candidatos.filter(a => prefs[a.nombre] && prefs[a.nombre].usos > 0);
+      const grupo = usados.length >= 2 ? usados : candidatos;
+
+      // Porción razonable: hasta 3 unidades o 300 g y sin pasarse de las calorías que quedan (mínimo 250 kcal)
+      // (si no alcanza para toda la proteína, se muestra cuánto aporta)
+      const quedanKcal = Math.max((Number(m.kcal) || 0) - (Number(c.kcal) || 0), 250);
+      const opciones = grupo.map(a => {
+        const gramos = Math.min(falta / a.proteinas * a.porcionBase, 300, quedanKcal / a.kcal * a.porcionBase);
+        const pref = prefs[a.nombre];
+        const porUnidad = pref ? pref.modo === 'u' : !!a.medidaCasera;
+        let modo, valor, texto, gramosUsados;
+        if (porUnidad) {
+          valor = Math.min(3, Math.max(0.5, Math.round(gramos / a.porcionBase * 2) / 2));
+          gramosUsados = valor * a.porcionBase;
+          modo = 'u';
+          texto = `${String(valor).replace('.', ',')} × ${a.medidaCasera || a.porcionBase + 'g'}`;
+        } else {
+          valor = Math.max(10, Math.round(gramos / 10) * 10);
+          gramosUsados = valor;
+          modo = 'g';
+          texto = `${valor}g`;
+        }
+        const f = gramosUsados / a.porcionBase;
+        return { a, modo, valor, texto, gramosUsados, kcal: a.kcal * f, prot: a.proteinas * f, densidad: a.proteinas / a.kcal };
+      })
+        .filter(o => o.prot >= Math.min(10, falta))
+        .sort((x, y) => y.densidad - x.densidad)
+        .slice(0, 2);
+
+      el.innerHTML = opciones.length
+        ? `Para llegar a la proteína:<div class="sugs">${opciones.map(o => `
+            <button type="button" class="sug" data-nombre="${esc(o.a.nombre)}" data-modo="${o.modo}" data-valor="${o.valor}"
+              onclick="elegirSugerencia(this.dataset.nombre, this.dataset.modo, this.dataset.valor)">
+              <b>${esc(o.texto)}</b> de ${esc(o.a.nombre)} · +${fmtNum(o.prot)}g P · ${fmtNum(o.kcal)} kcal</button>`).join('')}</div>`
+        : '';
+    }
+
+    function elegirSugerencia(nombre, modo, valor) {
+      if (!allAlimentos.some(a => a.nombre === nombre)) return;
+      elegirAlimento(nombre);
+      cambiarModo(modo);
+      document.getElementById('cantidad').value = valor;
+      cantidadAuto = true;
+      actualizarPreview();
+      const form = document.getElementById('buscador');
+      if (form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function renderLista() {
@@ -932,7 +1105,7 @@
         return `
           <div class="meal-group">
             <div class="meal-header">
-              <span class="meal-title">${esc(comida)}</span>
+              <span class="meal-title">${esc(comida)}${confirmados.length ? `<button type="button" class="btn-mini" data-comida="${esc(comida)}" onclick="guardarCombo(this.dataset.comida, this)" title="Guardar esta comida como combo">☆ Combo</button>` : ''}</span>
               <span class="meal-sub">${totalKcal} kcal · P: ${totalProt}g${protDia > 0 && comidasPresentes.length > 1 ? ` (${Math.round(totalProt / protDia * 100)}%)` : ''}</span>
             </div>
             ${itemsHtml}
@@ -1061,11 +1234,97 @@
         })
         .filter(x => x && !masUsados.some(u => u.nombre === x.nombre));
       const chips = [...masUsados, ...sugeridos].slice(0, MAX_CHIPS);
+      const combos = leerCombos();
 
-      row.style.display = chips.length ? 'flex' : 'none';
-      row.innerHTML = chips
+      row.style.display = chips.length || combos.length ? 'flex' : 'none';
+      row.innerHTML = combos
+        .map((c, i) => `<button type="button" class="fav-chip combo" onclick="usarCombo(${i})">⚡ ${esc(c.nombre)}</button>`)
+        .join('') + chips
         .map(x => `<button type="button" class="fav-chip" data-nombre="${esc(x.nombre)}" onclick="elegirFavorito(this.dataset.nombre)">${esc(x.label)}</button>`)
         .join('');
+      document.getElementById('linkCombos').style.display = combos.length ? 'block' : 'none';
+      if (!combos.length) document.getElementById('panelCombos').style.display = 'none';
+    }
+
+    // ---------- Combos: varias comidas guardadas que se cargan de un toque (por usuario, en el teléfono) ----------
+
+    function leerCombos() {
+      return leerJSON('combos_' + usuarioActual, []);
+    }
+
+    function guardarCombos(combos) {
+      guardarJSON('combos_' + usuarioActual, combos);
+    }
+
+    function guardarCombo(comida, btn) {
+      const items = filasLista
+        .filter(r => !r.pendiente && r.comida === comida && Number(r.cantidad) > 0)
+        .filter(r => allAlimentos.some(a => a.nombre === r.alimento))
+        .map(r => ({ alimento: r.alimento, cantidad: Number(r.cantidad) }));
+      if (!items.length) return alert('No hay alimentos de la tabla en esta comida para guardar.');
+      const nombre = prompt(`Nombre del combo (${items.length} ${items.length === 1 ? 'alimento' : 'alimentos'}):`, `Mi ${comida.toLowerCase()}`);
+      if (!nombre || !nombre.trim()) return;
+      const combos = leerCombos().filter(c => normalizarTexto(c.nombre) !== normalizarTexto(nombre));
+      combos.unshift({ nombre: nombre.trim(), items });
+      guardarCombos(combos);
+      renderFavoritos();
+      if (btn) {
+        btn.textContent = '✓ Guardado';
+        setTimeout(() => { btn.textContent = '☆ Combo'; }, 1500);
+      }
+    }
+
+    function usarCombo(i) {
+      const combo = leerCombos()[i];
+      if (!combo) return;
+      const comida = document.getElementById('comida').value;
+      const items = combo.items.filter(it => {
+        const a = allAlimentos.find(x => x.nombre === it.alimento);
+        return a && !camposInvalidos(a).length;
+      });
+      if (!items.length) return alert('Los alimentos de este combo ya no están en la tabla o tienen datos inválidos.');
+      const faltan = combo.items.length - items.length;
+      const lista = items.map(it => `• ${it.alimento} (${it.cantidad})`).join('\n');
+      if (!confirm(`¿Cargar "${combo.nombre}" en ${comida}?\n\n${lista}${faltan ? `\n\n(${faltan} se omite por datos inválidos)` : ''}`)) return;
+      items.forEach(it => {
+        const a = allAlimentos.find(x => x.nombre === it.alimento);
+        const f = it.cantidad / (a.porcionBase || 100);
+        registrarUso(it.alimento);
+        encolar({
+          tipo: 'add',
+          usuario: usuarioActual,
+          descripcion: it.alimento,
+          payload: { action: 'addEntry', usuario: usuarioActual, comida, alimento: it.alimento, cantidad: it.cantidad },
+          preview: { comida, alimento: it.alimento, cantidad: it.cantidad, kcal: a.kcal * f, proteinas: a.proteinas * f, carbos: a.carbos * f, grasas: a.grasas * f }
+        });
+      });
+    }
+
+    function toggleCombos() {
+      const panel = document.getElementById('panelCombos');
+      const abrir = panel.style.display === 'none';
+      panel.style.display = abrir ? 'block' : 'none';
+      if (abrir) renderPanelCombos();
+    }
+
+    function renderPanelCombos() {
+      const combos = leerCombos();
+      document.getElementById('panelCombos').innerHTML = combos.length
+        ? combos.map((c, i) => `
+            <div class="combo-fila">
+              <span><b>${esc(c.nombre)}</b> <span style="color:var(--muted); font-size:12px;">· ${esc(c.items.map(it => it.alimento).join(', '))}</span></span>
+              <button type="button" class="btn-del" onclick="borrarCombo(${i})">Borrar</button>
+            </div>`).join('')
+        : '<div class="loading" style="padding:8px;">No hay combos.</div>';
+    }
+
+    function borrarCombo(i) {
+      const combos = leerCombos();
+      if (!combos[i] || !confirm(`¿Borrar el combo "${combos[i].nombre}"?`)) return;
+      combos.splice(i, 1);
+      guardarCombos(combos);
+      renderFavoritos();
+      renderPanelCombos();
     }
 
     // Pone la cantidad que usaste la última vez; si no hay y usarDefecto, una porción típica
@@ -1371,6 +1630,7 @@
       renderGraficos();
       renderRacha();
       actualizarRepetirAyer();
+      if (pesosData) renderPeso();
     }
 
     async function cargarHistorial() {
@@ -1401,6 +1661,7 @@
       const cont = document.getElementById('historial');
       const desde = isoHaceDias(DIAS_HISTORIAL);
       const ultimos = h.dias.filter(d => d.fecha >= desde && d.fecha < hoyISO());
+      document.getElementById('btnSemana').style.display = ultimos.length ? 'block' : 'none';
       if (!ultimos.length) {
         cont.innerHTML = '<div class="loading">Todavía no hay días guardados. El historial se llena con cada cierre del día (a las 00).</div>';
         return;
@@ -1685,6 +1946,280 @@
       }
     }
 
+    // ---------- Peso corporal ----------
+
+    const DIAS_PESO = 90;
+    let pesosData = null;     // { usuario, pesos: [{ fecha, peso }] } del más viejo al más nuevo
+    let pesosPedido = null;
+
+    async function apiGetPesos(usuario, dias) {
+      const res = await fetch(`${API_URL}?usuario=${encodeURIComponent(usuario)}&peso=${dias}&clave=${encodeURIComponent(claveApp())}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Error al leer el peso');
+      return json.data;
+    }
+
+    function resetPeso() {
+      pesosData = null;
+      pesosPedido = null;
+      document.getElementById('pesoInfo').textContent = 'Cargando...';
+      document.getElementById('pesoGrafico').innerHTML = '';
+    }
+
+    async function cargarPesos() {
+      const usuario = usuarioActual;
+      pesosPedido = usuario;
+      try {
+        const p = await apiGetPesos(usuario, DIAS_PESO);
+        if (usuario !== usuarioActual) return;
+        if (!p || !Array.isArray(p.pesos)) {
+          document.getElementById('pesoInfo').textContent = 'El peso necesita la versión nueva del Apps Script.';
+          return;
+        }
+        guardarJSON('pesos_' + usuario, p);
+        pesosData = p;
+        renderPeso();
+      } catch (err) {
+        if (usuario !== usuarioActual) return;
+        pesosPedido = null;
+        const copia = leerJSON('pesos_' + usuario, null);
+        if (copia && Array.isArray(copia.pesos)) { pesosData = copia; return renderPeso(); }
+        document.getElementById('pesoInfo').textContent = esErrorDeRed(err) ? 'Sin conexión.' : 'No se pudo leer el peso.';
+      }
+    }
+
+    const fmtKg = (n) => (Math.round(n * 10) / 10).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    function renderPeso() {
+      const info = document.getElementById('pesoInfo');
+      const graf = document.getElementById('pesoGrafico');
+      const pesos = (pesosData && pesosData.usuario === usuarioActual) ? pesosData.pesos : [];
+      if (!pesos.length) {
+        info.textContent = 'Todavía no hay pesos anotados. Anotá el de hoy y vas a ver la tendencia.';
+        graf.innerHTML = '';
+        return;
+      }
+      const ultimo = pesos[pesos.length - 1];
+      // Comparación con la medición más cercana a una semana antes de la última
+      const objetivo = isoDe(new Date(fechaDeIso(ultimo.fecha).getTime() - 7 * 86400000));
+      const previos = pesos.filter(p => p.fecha <= objetivo);
+      const ref = previos.length ? previos[previos.length - 1] : null;
+      let cambio = '';
+      if (ref) {
+        const dif = ultimo.peso - ref.peso;
+        cambio = ` · ${dif > 0 ? '+' : dif < 0 ? '−' : ''}${fmtKg(Math.abs(dif))} kg desde el ${fechaLarga(ref.fecha)}`;
+      }
+      // Promedio de calorías de la última semana, para mirarlo al lado del peso
+      const h = historialDelUsuario();
+      let kcalSemana = '';
+      if (h) {
+        const dias = h.dias.filter(d => d.fecha >= isoHaceDias(DIAS_HISTORIAL) && d.fecha < hoyISO());
+        if (dias.length) kcalSemana = `<br>Calorías promedio de la última semana: <b style="font-size:14px;">${fmtNum(dias.reduce((s, d) => s + d.kcal, 0) / dias.length)}</b>`;
+      }
+      info.innerHTML = `<b>${fmtKg(ultimo.peso)} kg</b> (${esc(fechaLarga(ultimo.fecha))})${cambio}${kcalSemana}`;
+      graf.innerHTML = pesos.length >= 2 ? graficoPeso(pesos) : '';
+    }
+
+    // Línea de una serie (2px, puntos de 8px con anillo del color de la tarjeta); tocar un punto muestra el valor
+    function graficoPeso(pesos) {
+      const W = 320, H = 130, izq = 34, der = 8, arriba = 10, abajo = 18;
+      const min = Math.min(...pesos.map(p => p.peso)) - 0.5;
+      const max = Math.max(...pesos.map(p => p.peso)) + 0.5;
+      const t0 = fechaDeIso(pesos[0].fecha).getTime();
+      const t1 = fechaDeIso(pesos[pesos.length - 1].fecha).getTime();
+      const x = (f) => izq + (t1 > t0 ? (fechaDeIso(f).getTime() - t0) / (t1 - t0) : 0.5) * (W - izq - der);
+      const y = (kg) => arriba + (1 - (kg - min) / (max - min)) * (H - arriba - abajo);
+      const puntos = pesos.map(p => `${x(p.fecha).toFixed(1)},${y(p.peso).toFixed(1)}`).join(' ');
+      const marcas = pesos.map(p => {
+        const detalle = `${fechaLarga(p.fecha)} · ${fmtKg(p.peso)} kg`;
+        return `<circle class="g-punto" cx="${x(p.fecha).toFixed(1)}" cy="${y(p.peso).toFixed(1)}" r="4"/>
+          <circle class="g-hit" cx="${x(p.fecha).toFixed(1)}" cy="${y(p.peso).toFixed(1)}" r="14" data-detalle="${esc(detalle)}"
+            onclick="this.closest('.grafico').querySelector('.g-detalle').textContent = this.dataset.detalle"><title>${esc(detalle)}</title></circle>`;
+      }).join('');
+      return `
+        <div class="grafico">
+          <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso de los últimos ${DIAS_PESO} días">
+            <line class="g-base" x1="${izq}" y1="${H - abajo}" x2="${W - der}" y2="${H - abajo}"/>
+            <text class="g-txt" x="${izq - 4}" y="${arriba + 4}" text-anchor="end">${fmtKg(max)}</text>
+            <text class="g-txt" x="${izq - 4}" y="${H - abajo}" text-anchor="end">${fmtKg(min)}</text>
+            <text class="g-txt" x="${izq}" y="${H - 4}">${esc(fechaLarga(pesos[0].fecha))}</text>
+            <text class="g-txt" x="${W - der}" y="${H - 4}" text-anchor="end">${esc(fechaLarga(pesos[pesos.length - 1].fecha))}</text>
+            <polyline class="g-linea" points="${puntos}"/>
+            ${marcas}
+          </svg>
+          <div class="g-detalle">Tocá un punto para ver el valor</div>
+        </div>`;
+    }
+
+    async function guardarPeso() {
+      const kg = Number(String(document.getElementById('pesoInput').value).replace(',', '.'));
+      if (!(kg >= 20 && kg <= 400)) return alert('Ingresá el peso en kg (por ejemplo 72,5).');
+      const btn = document.getElementById('btnPeso');
+      const usuario = usuarioActual;
+      btn.disabled = true;
+      btn.innerText = '...';
+      try {
+        const p = await apiPost({ action: 'addWeight', usuario, peso: kg });
+        if (!p || !Array.isArray(p.pesos)) throw new Error('El peso necesita la versión nueva del Apps Script.');
+        guardarJSON('pesos_' + usuario, p);
+        if (usuario === usuarioActual) {
+          pesosData = p;
+          renderPeso();
+          document.getElementById('pesoInput').value = '';
+        }
+      } catch (err) {
+        if (esErrorDeClave(err) && pedirClave()) { btn.disabled = false; btn.innerText = 'Guardar'; return guardarPeso(); }
+        alert(esErrorDeRed(err) ? 'Necesitás conexión para guardar el peso.' : err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Guardar';
+      }
+    }
+
+    // ---------- Resumen semanal para compartir (ej. con la nutricionista) ----------
+
+    function textoSemana() {
+      const h = historialDelUsuario();
+      if (!h) return '';
+      const dias = h.dias.filter(d => d.fecha >= isoHaceDias(DIAS_HISTORIAL) && d.fecha < hoyISO())
+        .slice().sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+      if (!dias.length) return '';
+      const meta = h.meta || {};
+      const prom = (k) => fmtNum(dias.reduce((s, d) => s + (Number(d[k]) || 0), 0) / dias.length);
+      const cumple = dias.filter(d => d.proteinas >= (Number(meta.proteinas) || Infinity)).length;
+      const nombre = usuarioActual === 'Ivan' ? 'Iván' : usuarioActual;
+      const corta = (iso) => fechaLarga(iso).split(' ')[1];
+      const cantidadTxt = (r) => {
+        const a = allAlimentos.find(x => x.nombre === r.alimento);
+        return a && a.porcionBase <= 1 ? `${r.cantidad} porc.` : `${r.cantidad}g`;
+      };
+
+      const lineas = [
+        `Resumen semanal de ${nombre} (${corta(dias[0].fecha)} al ${corta(dias[dias.length - 1].fecha)})`,
+        `Promedio: ${prom('kcal')} kcal (meta ${fmtNum(meta.kcal)}) · P ${prom('proteinas')}g (meta ${fmtNum(meta.proteinas)}) · C ${prom('carbos')}g · G ${prom('grasas')}g · F ${prom('fibra')}g`,
+        `Días cumpliendo proteína: ${cumple} de ${dias.length}`,
+        ''
+      ];
+      dias.forEach(d => {
+        lineas.push(`${fechaLarga(d.fecha)}: ${fmtNum(d.kcal)} kcal · P ${fmtNum(d.proteinas)} · C ${fmtNum(d.carbos)} · G ${fmtNum(d.grasas)} · F ${fmtNum(d.fibra)}`);
+        ORDEN_COMIDAS.concat((d.registros || []).map(r => r.comida).filter(c => !ORDEN_COMIDAS.includes(c)))
+          .filter((c, i, arr) => arr.indexOf(c) === i)
+          .forEach(c => {
+            const items = (d.registros || []).filter(r => r.comida === c);
+            if (items.length) lineas.push(`  ${c}: ${items.map(r => `${r.alimento} (${cantidadTxt(r)})`).join(', ')}`);
+          });
+      });
+      const pesos = (pesosData && pesosData.usuario === usuarioActual ? pesosData.pesos : [])
+        .filter(p => p.fecha >= dias[0].fecha && p.fecha <= hoyISO());
+      if (pesos.length) {
+        lineas.push('');
+        lineas.push(pesos.length === 1
+          ? `Peso: ${fmtKg(pesos[0].peso)} kg (${corta(pesos[0].fecha)})`
+          : `Peso: ${fmtKg(pesos[0].peso)} kg (${corta(pesos[0].fecha)}) → ${fmtKg(pesos[pesos.length - 1].peso)} kg (${corta(pesos[pesos.length - 1].fecha)})`);
+      }
+      return lineas.join('\n');
+    }
+
+    async function compartirSemana() {
+      const texto = textoSemana();
+      if (!texto) return alert('Todavía no hay días guardados para resumir.');
+      const btn = document.getElementById('btnSemana');
+      try {
+        if (navigator.share) {
+          await navigator.share({ text: texto });
+          return;
+        }
+        await navigator.clipboard.writeText(texto);
+        btn.innerText = 'Resumen copiado ✓';
+        setTimeout(() => { btn.innerText = 'Compartir resumen de la semana'; }, 2000);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return; // canceló el menú de compartir
+        alert('No se pudo compartir automáticamente:\n\n' + texto);
+      }
+    }
+
+    // ---------- Código de barras + Open Food Facts (base pública de alimentos envasados) ----------
+
+    let escaneoActivo = null;
+
+    async function escanearCodigo() {
+      const puedeEscanear = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+      if (!puedeEscanear) {
+        // iPhone y algunos navegadores no tienen detector: se escribe el número a mano
+        const codigo = prompt('Este navegador no puede leer códigos con la cámara.\nEscribí el número del código de barras (debajo de las barras):');
+        if (codigo) buscarProducto(codigo);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = document.getElementById('escanerVideo');
+        video.srcObject = stream;
+        document.getElementById('escaner').style.display = 'flex';
+        await video.play();
+        const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        escaneoActivo = { stream, timer: null };
+        const buscar = async () => {
+          if (!escaneoActivo) return;
+          try {
+            const res = await detector.detect(video);
+            if (res.length) {
+              const codigo = res[0].rawValue;
+              cerrarEscaner();
+              return buscarProducto(codigo);
+            }
+          } catch (e) { /* cuadro sin código: se sigue intentando */ }
+          escaneoActivo.timer = setTimeout(buscar, 300);
+        };
+        buscar();
+      } catch (err) {
+        cerrarEscaner();
+        const codigo = prompt('No se pudo usar la cámara. Escribí el número del código de barras:');
+        if (codigo) buscarProducto(codigo);
+      }
+    }
+
+    function cerrarEscaner() {
+      if (escaneoActivo) {
+        clearTimeout(escaneoActivo.timer);
+        escaneoActivo.stream.getTracks().forEach(t => t.stop());
+        escaneoActivo = null;
+      }
+      document.getElementById('escaner').style.display = 'none';
+    }
+
+    async function buscarProducto(codigo) {
+      const limpio = String(codigo).replace(/\D/g, '');
+      if (limpio.length < 8 || limpio.length > 14) return alert('El código de barras tiene que tener entre 8 y 14 números.');
+      const aviso = document.getElementById('avisoEscaneo');
+      aviso.style.display = 'block';
+      aviso.textContent = 'Buscando el producto...';
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${limpio}.json?fields=product_name,brands,nutriments,serving_size`);
+        const json = await res.json();
+        if (json.status !== 1 || !json.product) {
+          aviso.textContent = `No encontré el código ${limpio} en Open Food Facts. Cargá los datos a mano desde la etiqueta.`;
+          return;
+        }
+        const p = json.product;
+        const n = p.nutriments || {};
+        const num = (v) => (v === undefined || v === null || v === '' || isNaN(Number(v))) ? '' : Math.round(Number(v) * 10) / 10;
+        const kcal = n['energy-kcal_100g'] !== undefined ? n['energy-kcal_100g'] : (n['energy_100g'] !== undefined ? Number(n['energy_100g']) / 4.184 : '');
+        const marca = String(p.brands || '').split(',')[0].trim();
+        document.getElementById('aNombre').value = [String(p.product_name || '').trim(), marca].filter(Boolean).join(' - ') || `Producto ${limpio}`;
+        document.getElementById('aEstado').value = 'Envasado';
+        document.getElementById('aPorcion').value = '100';
+        document.getElementById('aCasera').value = String(p.serving_size || '').trim();
+        document.getElementById('aKcal').value = num(kcal);
+        document.getElementById('aProt').value = num(n.proteins_100g);
+        document.getElementById('aCarb').value = num(n.carbohydrates_100g);
+        document.getElementById('aGras').value = num(n.fat_100g);
+        document.getElementById('aFib').value = num(n.fiber_100g);
+        aviso.textContent = 'Datos de Open Food Facts cada 100 g. Revisalos contra la etiqueta antes de guardar.';
+      } catch (err) {
+        aviso.textContent = 'No se pudo consultar Open Food Facts (¿sin conexión?). Cargá los datos a mano.';
+      }
+    }
+
     // ---------- Modo oscuro (automático según el teléfono, o elegido con el botón) ----------
 
     function aplicarOscuro() {
@@ -1736,6 +2271,7 @@
           cargarDatos();
         }
         if (cola.length) procesarCola();
+        if (swRegistro) swRegistro.update().catch(() => {});
       }
     });
 
