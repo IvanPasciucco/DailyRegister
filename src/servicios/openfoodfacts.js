@@ -8,7 +8,7 @@ export const codigoValido = (codigo) => {
 
 const num = (v) => (v === undefined || v === null || v === '' || isNaN(Number(v))) ? '' : Math.round(Number(v) * 10) / 10;
 
-// Devuelve los datos para el formulario de alimento nuevo (cada 100 g) o null si no está
+// Devuelve los datos para el formulario de alimento nuevo (cada 100 g, con el código) o null si no está
 export async function buscarProducto(codigo) {
   const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}.json?fields=product_name,brands,nutriments,serving_size`);
   const json = await res.json();
@@ -27,6 +27,10 @@ export async function buscarProducto(codigo) {
     proteinas: num(n.proteins_100g),
     carbos: num(n.carbohydrates_100g),
     grasas: num(n.fat_100g),
-    fibra: num(n.fiber_100g)
+    fibra: num(n.fiber_100g),
+    azucar: num(n.sugars_100g),
+    // Open Food Facts da el sodio en gramos: se guarda en mg
+    sodio: n.sodium_100g === undefined || n.sodium_100g === '' ? '' : Math.round(Number(n.sodium_100g) * 1000),
+    codigo
   };
 }

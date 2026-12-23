@@ -254,7 +254,7 @@ describe('app', () => {
     cambiar($('comida'), 'Cena');
     const antes = b.vivas().length;
     tocar(document.querySelector('.fav-chip.combo'));
-    await esperar(250);
+    for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
     expect(b.vivas().filter(f => f.comida === 'Cena')).toHaveLength(combos[0].items.length);
     expect(b.vivas()).toHaveLength(antes + combos[0].items.length);
 
@@ -268,7 +268,7 @@ describe('app', () => {
 
   it('sugerencias de proteína: sin inválidos y listas para agregar', () => {
     const sug = $('sugerencia');
-    expect(sug.textContent).toContain('Para llegar a la proteína');
+    expect(sug.textContent).toContain('Ideas para sumar proteína');
     expect(sug.querySelectorAll('.sug').length).toBeGreaterThanOrEqual(1);
     expect(sug.textContent).not.toContain('Café cortado');
     expect(sug.textContent).not.toContain('Te con leche');
@@ -479,6 +479,33 @@ describe('app', () => {
     tocar($('btnSole'));
     expect(document.body.classList.contains('theme-sole')).toBe(true);
     await esperar(250);
+  });
+
+  it('foto con Gemini: el CSV pegado se carga como platos en la comida elegida', async () => {
+    cambiar($('comida'), 'Almuerzo');
+    tocar(document.querySelector('#zonaFoto [data-accion="abrir"]'));
+    const txt = $('csvTexto');
+    txt.value = 'alimento;gramos;kcal;proteinas;carbos;grasas;fibra\nMilanesa de pollo;180;380;40;20;15;1\nPuré de papa;150;140;3;24;4;2';
+    txt.dispatchEvent(new Event('input', { bubbles: true }));
+    expect($('csvVista').textContent).toContain('Milanesa de pollo');
+    expect($('btnCsv').disabled).toBe(false);
+    tocar($('btnCsv'));
+    for (let i = 0; i < 20 && estado.cola.length; i++) await esperar(100);
+    const filas = b.vivas().filter(f => f.comida === 'Almuerzo' && ['Milanesa de pollo', 'Puré de papa'].includes(f.alimento));
+    expect(filas).toHaveLength(2);
+    expect(b.posts.filter(x => x.action === 'addManualDish').slice(-2).every(x => x.hora)).toBe(true);
+  });
+
+  it('plan de mañana: se arma desde Más y suma totales', () => {
+    const buscar = document.querySelector('#zonaPlan #planBuscar');
+    buscar.value = 'banana';
+    buscar.dispatchEvent(new Event('input', { bubbles: true }));
+    tocar(document.querySelector('#zonaPlan [data-accion="agregar"]'));
+    const plan = JSON.parse(localStorage.getItem('plan_Sole'));
+    expect(plan.items).toEqual([{ comida: 'Desayuno', nombre: 'Banana', gramos: 120 }]);
+    expect(document.querySelector('#zonaPlan').textContent).toContain('Plan para mañana');
+    tocar(document.querySelector('#zonaCompras [data-accion="desdePlan"]'));
+    expect(JSON.parse(localStorage.getItem('compras'))[0].texto).toBe('Banana (120 g)');
   });
 
   it('navegación: pestañas, botón ＋, cerrar con ✕ o atrás, y se cierra al cargar', async () => {

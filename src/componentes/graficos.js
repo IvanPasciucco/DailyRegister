@@ -46,10 +46,14 @@ export function graficoBarras(titulo, dias, clave, meta, unidad) {
 }
 
 // Línea de peso (2px, puntos con anillo del color de la tarjeta). pesos: [{ fecha, peso }] ordenados.
-export function graficoPeso(pesos, dias) {
+// objetivo (opcional): línea punteada, si queda cerca del rango (hasta 3 kg) para no aplastar la curva
+export function graficoPeso(pesos, dias, objetivo = null) {
   const W = 320, H = 130, izq = 34, der = 8, arriba = 10, abajo = 18;
-  const min = Math.min(...pesos.map(p => p.peso)) - 0.5;
-  const max = Math.max(...pesos.map(p => p.peso)) + 0.5;
+  const valores = pesos.map(p => p.peso);
+  const verObjetivo = objetivo && objetivo >= Math.min(...valores) - 3 && objetivo <= Math.max(...valores) + 3;
+  if (verObjetivo) valores.push(objetivo);
+  const min = Math.min(...valores) - 0.5;
+  const max = Math.max(...valores) + 0.5;
   const t0 = fechaDeIso(pesos[0].fecha).getTime();
   const t1 = fechaDeIso(pesos[pesos.length - 1].fecha).getTime();
   const x = (f) => (izq + (t1 > t0 ? (fechaDeIso(f).getTime() - t0) / (t1 - t0) : 0.5) * (W - izq - der)).toFixed(1);
@@ -68,6 +72,8 @@ export function graficoPeso(pesos, dias) {
         <text class="g-txt" x="${izq - 4}" y="${H - abajo}" text-anchor="end">${fmtKg(min)}</text>
         <text class="g-txt" x="${izq}" y="${H - 4}">${esc(fechaLarga(pesos[0].fecha))}</text>
         <text class="g-txt" x="${W - der}" y="${H - 4}" text-anchor="end">${esc(fechaLarga(pesos[pesos.length - 1].fecha))}</text>
+        ${verObjetivo ? `<line class="g-meta" x1="${izq}" y1="${y(objetivo)}" x2="${W - der}" y2="${y(objetivo)}"/>
+        <text class="g-txt" x="${W - der}" y="${Number(y(objetivo)) - 3}" text-anchor="end">objetivo ${fmtKg(objetivo)}</text>` : ''}
         <polyline class="g-linea" points="${puntos}"/>
         ${marcas}
       </svg>

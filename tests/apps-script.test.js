@@ -269,8 +269,42 @@ describe('apps script', () => {
     delete ctx.__props.EMAIL_SOLE;
   });
 
-  it('historial: acepta hasta 120 días', () => {
+  it('historial: acepta pedidos largos (copia de seguridad)', () => {
     expect(get({ usuario: 'Sole', historial: '500' }).ok).toBe(true);
+  });
+
+  it('código de barras, azúcar y sodio: crea las columnas al guardar el primer dato', () => {
+    let r = post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: 'Leche en polvo', porcionBase: 30, kcal: 150, proteinas: 8, carbos: 11, grasas: 8, codigo: '0779000000001', azucar: 11, sodio: 120 } });
+    const leche = r.data.alimentos.find(a => a.nombre === 'Leche en polvo');
+    expect(leche).toMatchObject({ codigo: '0779000000001', azucar: 11, sodio: 120 });
+    const enc = alim.getRange(3, 1, 1, 16).getValues()[0];
+    expect(enc).toContain('Código de barras');
+    expect(enc).toContain('Azúcares');
+    expect(enc).toContain('Sodio (mg)');
+    expect(r.data.alimentos.find(a => a.nombre === 'Banana')).toMatchObject({ azucar: null, sodio: null, codigo: '' });
+    r = post({ action: 'updateFood', usuario: 'Sole', nombre: 'Banana', alimento: { porcionBase: 120, kcal: 107, proteinas: 1.3, carbos: 27.6, grasas: 0.4, fibra: 3.1, azucar: 14 } });
+    expect(r.data.alimentos.find(a => a.nombre === 'Banana').azucar).toBe(14);
+    expect(post({ action: 'addFood', usuario: 'Sole', alimento: { nombre: 'Z', porcionBase: 100, kcal: 1, codigo: '123' } }).error).toContain('entre 8 y 14');
+  });
+
+  it('hora de cada carga: se guarda en la columna L solo si está libre, se archiva y se limpia', () => {
+    regIvan.set(11, 12, 'Notas');   // la columna L de Iván ya tiene otro uso: no se toca
+    let r = post({ action: 'addEntry', usuario: 'Sole', comida: 'Desayuno', alimento: 'Banana', cantidad: 120, hora: '08:15' });
+    expect(regSole.get(11, 12)).toBe('Hora');
+    expect(r.data.registros.find(x => x.alimento === 'Banana' && x.comida === 'Desayuno').hora).toBe('08:15');
+    r = post({ action: 'addEntry', usuario: 'Ivan', comida: 'Cena', alimento: 'Huevo entero', cantidad: 50, hora: '21:30' });
+    expect(r.data.registros.every(x => x.hora === '')).toBe(true);
+    expect(regIvan.get(11, 12)).toBe('Notas');
+
+    delete hojas.Historial;
+    ctx.archivarDia();
+    const filas = hojas.Historial.getRange(2, 1, hojas.Historial.getLastRow() - 1, 11).getValues();
+    expect(filas.some(f => f[1] === 'Sole' && f[3] === 'Banana' && f[10] === '08:15')).toBe(true);
+    expect(get({ usuario: 'Sole', historial: '7' }).data.dias[0].registros.some(x => x.hora === '08:15')).toBe(true);
+
+    ctx.limpiarRegistrosDiarios();
+    expect(regSole.get(12, 12)).toBe('');
+    expect(regIvan.get(11, 12)).toBe('Notas');
   });
 
   it('clave: opcional, y cuando existe se exige en GET y POST', () => {

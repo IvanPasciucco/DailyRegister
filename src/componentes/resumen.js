@@ -2,7 +2,7 @@
 import { estado, escuchar, emitir } from '../estado.js';
 import { $, delegar, mostrar, visible, conBotonOcupado } from '../lib/dom.js';
 import { esc, fmtNum } from '../lib/texto.js';
-import { sugerenciasProteina } from '../servicios/alimentos.js';
+import { sugerenciasProteina, extrasDelDia } from '../servicios/alimentos.js';
 import { calcularRacha } from '../servicios/historial.js';
 import { escribirAhora } from '../servicios/dia.js';
 import { leerPerfiles, guardarPerfil, tipoDeHoy, marcarTipoDeHoy } from '../servicios/metas.js';
@@ -56,6 +56,7 @@ const plantilla = () => `
         <div class="macro-bar"><div class="macro-fill" id="${m.barra}"></div></div>
       </div>`).join('')}
   </div>
+  <div class="extras-dia" id="extrasDia"></div>
   <div class="tipo-dia" id="tipoDia"></div>
   <div class="sugerencia" id="sugerencia"></div>
 
@@ -108,6 +109,13 @@ export function montarResumen(raiz) {
     if (falta('fibra') > 0) partes.push(`<b>${falta('fibra')}g</b> de fibra`);
     $('faltan').innerHTML = partes.length ? 'Te faltan ' + partes.join(' y ') : 'Metas de proteína y fibra cumplidas ✓';
 
+    // Azúcar y sodio: solo si algún alimento de hoy tiene el dato
+    const ex = extrasDelDia(estado.datos && estado.datos.registros);
+    const partesEx = [];
+    if (ex.azucar != null) partesEx.push(`Azúcares <b>${fmtNum(ex.azucar)} g</b>`);
+    if (ex.sodio != null) partesEx.push(`Sodio <b>${fmtNum(ex.sodio)} mg</b>`);
+    $('extrasDia').innerHTML = partesEx.join(' · ');
+
     renderRacha();
     renderSugerencias();
   }
@@ -122,7 +130,7 @@ export function montarResumen(raiz) {
   function renderSugerencias() {
     const opciones = estado.resumen ? sugerenciasProteina(estado.resumen.c, estado.resumen.m) : [];
     $('sugerencia').innerHTML = opciones.length
-      ? `Para llegar a la proteína:<div class="sugs">${opciones.map(o => `
+      ? `Ideas para sumar proteína:<div class="sugs">${opciones.map(o => `
           <button type="button" class="sug" data-accion="sugerencia" data-nombre="${esc(o.a.nombre)}" data-modo="${o.modo}" data-valor="${o.valor}">
             <b>${esc(o.texto)}</b> de ${esc(o.a.nombre)} · +${fmtNum(o.prot)}g P · ${fmtNum(o.kcal)} kcal</button>`).join('')}</div>`
       : '';
@@ -191,7 +199,8 @@ export function montarResumen(raiz) {
   escuchar('datos', () => { render(); renderTipoDia(); });
   escuchar('dia-nuevo', renderTipoDia);
   $('metaPerfil').addEventListener('change', cambiarPerfil);
-  escuchar('historial', renderRacha);
+  // Las sugerencias priorizan lo que se suele comer en cada comida (sale del historial)
+  escuchar('historial', () => { renderRacha(); renderSugerencias(); });
   escuchar('preferencias', renderSugerencias);
   escuchar('usuario', () => { mostrar(panelMetas, false); renderTipoDia(); });
 }

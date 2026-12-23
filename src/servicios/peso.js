@@ -58,3 +58,43 @@ export async function guardarPeso(kg) {
     return false;
   }
 }
+
+// ---------- Objetivo de peso y proyección ----------
+
+export const leerObjetivo = () => {
+  const v = Number(leerJSON('objetivoPeso_' + estado.usuario, null));
+  return v > 0 ? v : null;
+};
+
+export function guardarObjetivo(kg) {
+  guardarJSON('objetivoPeso_' + estado.usuario, kg > 0 ? kg : null);
+  emitir('pesos');
+}
+
+// Tendencia con una recta (mínimos cuadrados) sobre los pesos de los últimos 30 días.
+// Necesita al menos 3 mediciones que abarquen una semana. Devuelve kg por semana y,
+// si la tendencia va hacia el objetivo, en cuántas semanas se llegaría.
+export function proyeccion(pesos, objetivo, hoy = new Date()) {
+  const desde = hoy.getTime() - 30 * 86400000;
+  const pts = pesos
+    .map(p => ({ t: new Date(p.fecha + 'T12:00:00').getTime(), kg: Number(p.peso) }))
+    .filter(p => p.t >= desde && p.kg > 0);
+  if (pts.length < 3 || pts[pts.length - 1].t - pts[0].t < 6 * 86400000) return null;
+  const n = pts.length;
+  const mt = pts.reduce((s, p) => s + p.t, 0) / n;
+  const mk = pts.reduce((s, p) => s + p.kg, 0) / n;
+  const num = pts.reduce((s, p) => s + (p.t - mt) * (p.kg - mk), 0);
+  const den = pts.reduce((s, p) => s + (p.t - mt) ** 2, 0);
+  const porDia = den ? num / den * 86400000 : 0;
+  const porSemana = porDia * 7;
+  const actual = mk + (pts[n - 1].t - mt) / 86400000 * porDia;   // valor de la recta en la última medición
+  const res = { porSemana, actual, semanas: null, fecha: null };
+  if (objetivo && Math.abs(porSemana) >= 0.05) {
+    const falta = objetivo - actual;
+    if (Math.sign(falta) === Math.sign(porSemana) && Math.abs(falta) > 0.1) {
+      res.semanas = falta / porSemana;
+      res.fecha = new Date(pts[n - 1].t + res.semanas * 7 * 86400000);
+    }
+  }
+  return res;
+}

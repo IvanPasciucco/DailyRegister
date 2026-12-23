@@ -20,10 +20,20 @@ function leerEncabezadoAlimentos(valores) {
       idxProt: fila.findIndex(c => c.includes('prote')),
       idxCarb: fila.findIndex(c => c.includes('carbo')),
       idxGras: fila.findIndex(c => c.includes('grasa')),
-      idxFib: fila.findIndex(c => c.includes('fibra'))
+      idxFib: fila.findIndex(c => c.includes('fibra')),
+      idxCod: fila.findIndex(c => c.includes('código') || c.includes('codigo')),
+      idxAzu: fila.findIndex(c => c.includes('azúcar') || c.includes('azucar')),
+      idxSod: fila.findIndex(c => c.includes('sodio'))
     };
   }
   return null;
+}
+
+// Valor de una columna opcional: null si la columna no existe o la celda está vacía o no es un número
+function opcional(row, idx) {
+  if (idx === -1 || String(row[idx]).trim() === '') return null;
+  const n = num(row[idx]);
+  return isNaN(n) ? null : n;
 }
 
 function hojaAlimentos() {
@@ -65,6 +75,9 @@ function leerAlimentos() {
       carbos: campo(enc.idxCarb, 'carbos', 0),
       grasas: campo(enc.idxGras, 'grasas', 0),
       fibra: campo(enc.idxFib, 'fibra', 0),
+      codigo: enc.idxCod !== -1 ? String(row[enc.idxCod] || '').trim() : '',
+      azucar: opcional(row, enc.idxAzu),
+      sodio: opcional(row, enc.idxSod),
       invalido: camposInvalidos.length > 0,
       camposInvalidos: camposInvalidos
     });
@@ -86,7 +99,40 @@ function validarAlimento(alimento) {
     if (!isFinite(n) || n < 0) throw new Error('Valor inválido en ' + k + '.');
     valores[k] = n;
   });
-  return { a: a, nombre: nombre, porcion: porcion, valores: valores };
+  // Opcionales: azúcar (g) y sodio (mg) por porción, y código de barras (solo números)
+  const extras = {};
+  ['azucar', 'sodio'].forEach(k => {
+    if (a[k] === '' || a[k] == null) return;
+    const n = Number(a[k]);
+    if (!isFinite(n) || n < 0) throw new Error('Valor inválido en ' + k + '.');
+    extras[k] = n;
+  });
+  if (a.codigo != null && String(a.codigo).trim() !== '') {
+    const codigo = String(a.codigo).replace(/\D/g, '');
+    if (codigo.length < 8 || codigo.length > 14) throw new Error('El código de barras tiene que tener entre 8 y 14 números.');
+    extras.codigo = codigo;
+  }
+  return { a: a, nombre: nombre, porcion: porcion, valores: valores, extras: extras };
+}
+
+// Crea en la fila de encabezados las columnas opcionales que hagan falta para estos datos
+function asegurarColumnas(t, extras) {
+  const idx = { codigo: 'idxCod', azucar: 'idxAzu', sodio: 'idxSod' };
+  let cambio = false;
+  Object.keys(extras).forEach(k => {
+    if (t.enc[idx[k]] !== -1) return;
+    t.sh.getRange(t.enc.fila + 1, t.enc.ancho + 1).setValue(COLUMNAS_OPCIONALES[k]);
+    t.enc[idx[k]] = t.enc.ancho;
+    t.enc.ancho += 1;
+    cambio = true;
+  });
+  return cambio;
+}
+
+// Texto para que un código largo no se convierta en número (y pierda ceros a la izquierda)
+function ponerCodigo(sh, fila, col, codigo) {
+  sh.getRange(fila, col).setNumberFormat('@');
+  sh.getRange(fila, col).setValue(codigo);
 }
 
 const normalizarNombre = (s) => String(s || '').trim().toLowerCase();
@@ -104,6 +150,7 @@ function addFood(usuario, alimento) {
   const v = validarAlimento(alimento);
   const a = v.a, nombre = v.nombre, porcion = v.porcion, valores = v.valores;
   const t = tablaConEncabezado();
+  asegurarColumnas(t, v.extras);
   const sh = t.sh, todo = t.todo, enc = t.enc;
 
   if (todo.slice(enc.fila + 1).some(r => normalizarNombre(r[enc.idxNom]) === normalizarNombre(nombre))) {
@@ -122,8 +169,12 @@ function addFood(usuario, alimento) {
   poner(enc.idxCarb, valores.carbos);
   poner(enc.idxGras, valores.grasas);
   poner(enc.idxFib, valores.fibra);
+  if (v.extras.azucar != null) poner(enc.idxAzu, v.extras.azucar);
+  if (v.extras.sodio != null) poner(enc.idxSod, v.extras.sodio);
 
-  sh.getRange(sh.getLastRow() + 1, 1, 1, fila.length).setValues([fila]);
+  const nueva = sh.getLastRow() + 1;
+  sh.getRange(nueva, 1, 1, fila.length).setValues([fila]);
+  if (v.extras.codigo) ponerCodigo(sh, nueva, enc.idxCod + 1, v.extras.codigo);
   SpreadsheetApp.flush();
   return getData(usuario);
 }
@@ -133,6 +184,7 @@ function addFood(usuario, alimento) {
 function updateFood(usuario, nombre, alimento) {
   const v = validarAlimento(Object.assign({}, alimento, { nombre: nombre }));
   const t = tablaConEncabezado();
+  asegurarColumnas(t, v.extras);
   const enc = t.enc;
   let fila = -1;
   for (let i = enc.fila + 1; i < t.todo.length; i++) {
@@ -150,6 +202,9 @@ function updateFood(usuario, nombre, alimento) {
   poner(enc.idxCarb, v.valores.carbos);
   poner(enc.idxGras, v.valores.grasas);
   poner(enc.idxFib, v.valores.fibra);
+  if (v.extras.azucar != null) poner(enc.idxAzu, v.extras.azucar);
+  if (v.extras.sodio != null) poner(enc.idxSod, v.extras.sodio);
+  if (v.extras.codigo) ponerCodigo(t.sh, fila + 1, enc.idxCod + 1, v.extras.codigo);
   SpreadsheetApp.flush();
   return getData(usuario);
 }

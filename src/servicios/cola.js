@@ -3,7 +3,7 @@
 import { SEG_DESHACER } from '../config.js';
 import { estado, emitir } from '../estado.js';
 import { leerJSON, guardarJSON } from '../lib/almacen.js';
-import { hoyISO } from '../lib/fechas.js';
+import { hoyISO, horaActual } from '../lib/fechas.js';
 import { apiPost, esErrorDeRed, esErrorDeClave, pedirClave } from './api.js';
 import { recibirDatos, marcarEscrituraOk, ponerSinConexion } from './dia.js';
 
@@ -32,9 +32,25 @@ export function encolarAlta({ comida, alimento, cantidad, preview, usuario = est
     tipo: 'add',
     usuario,
     descripcion: usuario === estado.usuario ? alimento : `${alimento} (para ${usuario})`,
-    payload: { action: 'addEntry', usuario, comida, alimento, cantidad },
-    preview: { comida, alimento, ...preview }
+    payload: { action: 'addEntry', usuario, comida, alimento, cantidad, hora: horaActual() },
+    preview: { comida, alimento, hora: horaActual(), ...preview }
   });
+}
+
+// Alimento nuevo sin conexión: se agrega ya a la lista (se puede elegir y cargar) y se envía en orden
+// cuando vuelve la señal; las cargas que lo usan van detrás en la misma cola.
+export function encolarAlimento(alimento) {
+  const local = { categoria: 'Agregados desde la app', estado: '', medidaCasera: '', fibra: 0, ...alimento, invalido: false, camposInvalidos: [], pendiente: true };
+  estado.alimentos = [...estado.alimentos, local];
+  guardarJSON('alimentos', estado.alimentos);
+  encolar({
+    tipo: 'food',
+    usuario: estado.usuario,
+    descripcion: 'alimento ' + alimento.nombre,
+    payload: { action: 'addFood', usuario: estado.usuario, alimento }
+  });
+  emitir('datos');
+  return true;
 }
 
 // Busca el registro al que apunta un borrado/edición: primero por fila exacta, si no por contenido

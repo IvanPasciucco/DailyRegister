@@ -63,12 +63,92 @@ describe('alimentos', () => {
     expect(buscarAlimentos('')).toEqual([]);
   });
 
-  it('sugiere porciones razonables y nunca alimentos inválidos', () => {
-    const s = sugerenciasProteina({ kcal: 800, proteinas: 80 }, { kcal: 1850, proteinas: 140 });
-    expect(s.map(o => o.a.nombre)).toEqual(['Pechuga de pollo', 'Huevo entero']);
-    expect(s[0].texto).toBe('190g');
-    // por unidad: como máximo 3
-    expect(s[1].valor).toBeLessThanOrEqual(3);
+  it('sugiere porciones normales (no las que cubrirían toda la proteína) y nunca alimentos inválidos', () => {
+    estado.alimentos.push({ nombre: 'Atún al natural', estado: 'escurrido', porcionBase: 120, medidaCasera: '1 lata chica', kcal: 130, proteinas: 28, carbos: 0, grasas: 1 });
+    // Faltan 60 g: igual se propone 1 lata, no 2,5
+    const s = sugerenciasProteina({ kcal: 800, proteinas: 80 }, { kcal: 1850, proteinas: 140 }, 'Almuerzo');
+    expect(s.map(o => o.a.nombre)).toEqual(['Atún al natural', 'Pechuga de pollo']);
+    expect(s[0]).toMatchObject({ modo: 'u', valor: 1, texto: '1 lata chica' });
+    expect(s[1].texto).toBe('100g');
     expect(sugerenciasProteina({ kcal: 800, proteinas: 135 }, { kcal: 1850, proteinas: 140 })).toEqual([]);
+  });
+
+  it('las unidades chicas van de a 2 y se respeta lo que cada uno suele comer', async () => {
+    const { porcionHabitual } = await import('../src/servicios/alimentos.js');
+    const huevo = estado.alimentos[1];
+    expect(porcionHabitual(huevo, null)).toMatchObject({ modo: 'u', valor: 2 });
+    expect(porcionHabitual(huevo, { modo: 'u', valor: 3 })).toMatchObject({ valor: 3 });
+    expect(porcionHabitual(huevo, { modo: 'u', valor: 8 })).toMatchObject({ valor: 3 });
+    expect(porcionHabitual(estado.alimentos[0], { modo: 'g', valor: 180 })).toMatchObject({ modo: 'g', valor: 180 });
+    expect(porcionHabitual(estado.alimentos[0], { modo: 'g', valor: 600 })).toMatchObject({ valor: 250 });
+  });
+
+  it('plural de medidas caseras', async () => {
+    const { pluralMedida } = await import('../src/servicios/alimentos.js');
+    expect(pluralMedida('lata chica')).toBe('latas chicas');
+    expect(pluralMedida('clara')).toBe('claras');
+    expect(pluralMedida('rebanada de pan lactal')).toBe('rebanadas de pan lactal');
+    expect(pluralMedida('taza grande (250 ml)')).toBe('tazas grandes (250 ml)');
+    expect(pluralMedida('nuez')).toBe('nueces');
+  });
+
+  it('prioriza lo que se suele comer en esa comida', () => {
+    estado.historial = { usuario: 'Sole', dias: [{ fecha: '2026-12-01', registros: [{ comida: 'Desayuno', alimento: 'Huevo entero' }] }] };
+    const s = sugerenciasProteina({ kcal: 800, proteinas: 80 }, { kcal: 1850, proteinas: 140 }, 'Desayuno');
+    expect(s[0].a.nombre).toBe('Huevo entero');
+    expect(s[0].texto).toBe('2 unidades');
+    estado.historial = null;
+  });
+});
+
+describe('mejoras v6', () => {
+  it('lee el CSV de Gemini: con bloque de código, encabezado, coma decimal y filas malas', async () => {
+    const { leerCsvComida } = await import('../src/componentes/importarFoto.js');
+    const r = leerCsvComida('```csv\nalimento;gramos;kcal;proteinas;carbos;grasas;fibra\nPollo;150;248;46,5;0;5;0\nArroz;120;156;3;34;0\nmal;x;y\n```');
+    expect(r.filas).toEqual([
+      { nombre: 'Pollo', gramos: 150, kcal: 248, proteinas: 46.5, carbos: 0, grasas: 5, fibra: 0 },
+      { nombre: 'Arroz', gramos: 120, kcal: 156, proteinas: 3, carbos: 34, grasas: 0, fibra: 0 }
+    ]);
+    expect(r.errores.length).toBe(1);
+    expect(leerCsvComida('Pollo,150,248.5,46,0,5').filas[0].kcal).toBe(248.5);
+  });
+
+  it('proyección de peso: ritmo semanal y fecha estimada', async () => {
+    const { proyeccion } = await import('../src/servicios/peso.js');
+    const hoy = new Date(2026, 11, 23, 12);
+    const pesos = [0, 7, 14, 21].map(d => ({ fecha: isoDe(new Date(2026, 11, 2 + d)), peso: 80 - d / 14 }));   // −0,5 kg/semana
+    const p = proyeccion(pesos, 77, hoy);
+    expect(p.porSemana).toBeCloseTo(-0.5, 2);
+    expect(p.semanas).toBeCloseTo(3, 1);
+    expect(proyeccion(pesos, 82, hoy).semanas).toBeNull();      // va para el otro lado
+    expect(proyeccion(pesos.slice(0, 2), 77, hoy)).toBeNull();  // pocas mediciones
+  });
+
+  it('estadísticas del mes y semana del desafío', async () => {
+    const { estadisticas, periodoSemana } = await import('../src/componentes/progresoMes.js');
+    const dias = [
+      { fecha: '2026-12-01', kcal: 1800, proteinas: 150 },
+      { fecha: '2026-12-02', kcal: 1700, proteinas: 145 },
+      { fecha: '2026-12-03', kcal: 2300, proteinas: 150 },
+      { fecha: '2026-12-05', kcal: 1600, proteinas: 100 }
+    ];
+    const s = estadisticas(dias, { kcal: 1850, proteinas: 140 }, '2026-12-01', '2026-12-31');
+    expect(s).toMatchObject({ dias: 4, enMeta: 2, conProt: 3, mejorRacha: 3, kcal: 1850 });
+    expect(periodoSemana(new Date(2026, 11, 23))).toEqual({ desde: '2026-12-21', hasta: '2026-12-22', pasada: false });
+    expect(periodoSemana(new Date(2026, 11, 21))).toEqual({ desde: '2026-12-14', hasta: '2026-12-20', pasada: true });
+  });
+
+  it('lista de compras: suma los planes sin duplicar', async () => {
+    const { itemsDesdePlanes } = await import('../src/componentes/compras.js');
+    const planes = [{ items: [{ nombre: 'Banana', gramos: 120 }] }, { items: [{ nombre: 'Banana', gramos: 240 }, { nombre: 'Atún', gramos: 120 }] }];
+    let l = itemsDesdePlanes([{ texto: 'Yogur', hecho: false }], planes);
+    expect(l.map(x => x.texto)).toEqual(['Yogur', 'Banana (360 g)', 'Atún (120 g)']);
+    l = itemsDesdePlanes(l, [{ items: [{ nombre: 'Banana', gramos: 100 }] }]);
+    expect(l.filter(x => x.texto.startsWith('Banana'))).toEqual([{ texto: 'Banana (100 g)', hecho: false }]);
+  });
+
+  it('CSV de respaldo con ; y coma decimal', async () => {
+    const { aCsv } = await import('../src/componentes/respaldo.js');
+    expect(aCsv(['A', 'B'], [['x;y', 1.25]])).toBe('\uFEFFA;B\r\n"x;y";1,25');
   });
 });
