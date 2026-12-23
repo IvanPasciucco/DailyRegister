@@ -113,6 +113,16 @@ describe('mejoras v6', () => {
     expect(leerCsvComida('Pollo,150,248.5,46,0,5').filas[0].kcal).toBe(248.5);
   });
 
+  it('foto: cada fila se resuelve por gramos (tabla, nuevo o variante si el nombre es un plato)', async () => {
+    const { resolverFila } = await import('../src/componentes/importarFoto.js');
+    const fila = { nombre: 'Cerdo al horno', gramos: 120, kcal: 240, proteinas: 32, carbos: 0, grasas: 12, fibra: 0 };
+    expect(resolverFila(fila, [])).toMatchObject({ nombre: 'Cerdo al horno', crear: { porcionBase: 120, kcal: 240 }, macros: { kcal: 240 } });
+    const tabla = [{ nombre: 'Cerdo al horno', estado: 'x', porcionBase: 100, kcal: 250, proteinas: 27, carbos: 0, grasas: 15 }];
+    expect(resolverFila(fila, tabla)).toMatchObject({ crear: null, macros: { kcal: 300 } });
+    const plato = [{ nombre: 'Cerdo al horno', estado: 'Plato completo', porcionBase: 1, kcal: 500, proteinas: 30, carbos: 10, grasas: 20 }];
+    expect(resolverFila(fila, plato)).toMatchObject({ nombre: 'Cerdo al horno (foto)', crear: { porcionBase: 120 } });
+  });
+
   it('proyección de peso: ritmo semanal y fecha estimada', async () => {
     const { proyeccion } = await import('../src/servicios/peso.js');
     const hoy = new Date(2026, 11, 23, 12);
